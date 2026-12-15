@@ -1,4 +1,3 @@
-
 package com.cart3r.angel;
 
 import android.app.Activity;
@@ -19,8 +18,11 @@ public class MainActivity extends Activity {
     private boolean overlayOn = false;
     private LinearLayout layout;
     private TextView shizukuStatus;
+    private TextView xValue, yValue, speedValue, swipeValue;
+    private SeekBar xBar, yBar, speedBar, swipeBar;
 
     private static final int REQUEST_CODE = 1001;
+    private static final String PREFS = "angel_motion";
 
     private final Shizuku.OnRequestPermissionResultListener permissionListener =
         (requestCode, grantResult) -> {
@@ -36,8 +38,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         Shizuku.addRequestPermissionResultListener(permissionListener);
+
+        android.content.SharedPreferences prefs =
+            getSharedPreferences(PREFS, MODE_PRIVATE);
 
         layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -50,7 +54,7 @@ public class MainActivity extends Activity {
 
         TextView title = new TextView(this);
         title.setText("CART3R ANGEL SENSI");
-        title.setTextColor(Color.RED);
+        title.setTextColor(Color.rgb(255, 45, 60));
         title.setTextSize(26);
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, 10, 0, 25);
@@ -65,35 +69,86 @@ public class MainActivity extends Activity {
 
         Button connect = addButton("KẾT NỐI SHIZUKU");
         connect.setOnClickListener(v -> connectShizuku());
-
         updateShizukuStatus("ĐANG KIỂM TRA...");
 
         addText("TOUCH ZONE");
-
         Button full = addButton("TOÀN MÀN HÌNH");
-        full.setOnClickListener(v -> zone = 0);
+        full.setOnClickListener(v -> {
+            zone = 0;
+            prefs.edit().putInt("zone", zone).apply();
+            Toast.makeText(this, "Đã chọn toàn màn hình", Toast.LENGTH_SHORT).show();
+        });
 
         Button right = addButton("NỬA PHẢI MÀN HÌNH");
-        right.setOnClickListener(v -> zone = 1);
+        right.setOnClickListener(v -> {
+            zone = 1;
+            prefs.edit().putInt("zone", zone).apply();
+            Toast.makeText(this, "Đã chọn nửa phải màn hình", Toast.LENGTH_SHORT).show();
+        });
 
-        addText("SENSITIVITY X");
-        addSlider(1, 200, 100);
+        zone = prefs.getInt("zone", 0);
 
-        addText("SENSITIVITY Y");
-        addSlider(1, 200, 100);
+        addText("STRETCH X");
+        xValue = addValueText();
+        xBar = addSlider(10, 300, prefs.getInt("stretch_x", 100));
+        xBar.setOnSeekBarChangeListener(sliderListener(xValue, "X"));
+
+        addText("STRETCH Y");
+        yValue = addValueText();
+        yBar = addSlider(10, 300, prefs.getInt("stretch_y", 100));
+        yBar.setOnSeekBarChangeListener(sliderListener(yValue, "Y"));
+
+        addText("ACCELERATION");
+        speedValue = addValueText();
+        speedBar = addSlider(10, 100, prefs.getInt("acceleration", 20));
+        speedBar.setOnSeekBarChangeListener(sliderListener(speedValue, "ACCEL"));
 
         addText("SWIPE SPEED");
-        addSlider(1, 100, 50);
+        swipeValue = addValueText();
+        swipeBar = addSlider(1, 100, prefs.getInt("swipe_speed", 50));
+        swipeBar.setOnSeekBarChangeListener(sliderListener(swipeValue, "SWIPE"));
+
+        refreshSliderLabels();
+
+        Button save = addButton("LƯU CẤU HÌNH");
+        save.setOnClickListener(v -> {
+            prefs.edit()
+                .putInt("stretch_x", xBar.getProgress())
+                .putInt("stretch_y", yBar.getProgress())
+                .putInt("acceleration", speedBar.getProgress())
+                .putInt("swipe_speed", swipeBar.getProgress())
+                .putInt("zone", zone)
+                .apply();
+            Toast.makeText(this, "Đã lưu cấu hình ANGEL", Toast.LENGTH_SHORT).show();
+        });
 
         Button toggle = addButton("BẬT / TẮT ANGEL");
         toggle.setOnClickListener(v -> toggleOverlay());
 
-        Button save = addButton("LƯU CẤU HÌNH");
-        save.setOnClickListener(v ->
-            Toast.makeText(this, "Đã lưu cấu hình", Toast.LENGTH_SHORT).show()
-        );
+        addText("Bộ xử lý toán học đã được thêm. Hiện tại ứng dụng chưa có nguồn nhận và cơ chế xuất sự kiện cảm ứng tương thích, nên các thông số chưa tác động trực tiếp lên Free Fire.");
+    }
 
-        addText("X/Y hiện là cấu hình tham khảo, chưa trực tiếp thay đổi độ nhạy Free Fire.");
+    private SeekBar.OnSeekBarChangeListener sliderListener(TextView label, String name) {
+        return new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                if ("X".equals(name) || "Y".equals(name)) {
+                    label.setText(name + ": " + (value / 100.0f) + "x");
+                } else if ("SWIPE".equals(name)) {
+                    label.setText("SWIPE SPEED: " + value);
+                } else {
+                    label.setText("ACCEL: " + (value / 10.0f) + "x");
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) { }
+            @Override public void onStopTrackingTouch(SeekBar bar) { }
+        };
+    }
+
+    private void refreshSliderLabels() {
+        xValue.setText("X: " + (xBar.getProgress() / 100.0f) + "x");
+        yValue.setText("Y: " + (yBar.getProgress() / 100.0f) + "x");
+        speedValue.setText("ACCEL: " + (speedBar.getProgress() / 10.0f) + "x");
+        swipeValue.setText("SWIPE SPEED: " + swipeBar.getProgress());
     }
 
     private void connectShizuku() {
@@ -102,38 +157,40 @@ public class MainActivity extends Activity {
                 updateShizukuStatus("SHIZUKU CHƯA CHẠY");
                 return;
             }
-
             if (Shizuku.isPreV11()) {
                 updateShizukuStatus("PHIÊN BẢN SHIZUKU KHÔNG HỖ TRỢ");
                 return;
             }
-
-            if (Shizuku.checkSelfPermission()
-                    == PackageManager.PERMISSION_GRANTED) {
+            if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
                 updateShizukuStatus("ĐÃ KẾT NỐI - ĐÃ CẤP QUYỀN");
             } else {
                 Shizuku.requestPermission(REQUEST_CODE);
                 updateShizukuStatus("ĐANG CHỜ CẤP QUYỀN...");
             }
-
         } catch (Exception e) {
             updateShizukuStatus("LỖI: " + e.getMessage());
         }
     }
 
     private void updateShizukuStatus(String value) {
-        if (shizukuStatus != null) {
-            shizukuStatus.setText(value);
-        }
+        if (shizukuStatus != null) shizukuStatus.setText(value);
     }
 
     private void addText(String value) {
         TextView text = new TextView(this);
         text.setText(value);
         text.setTextColor(Color.WHITE);
-        text.setTextSize(15);
+        text.setTextSize(14);
         text.setPadding(0, 18, 0, 8);
         layout.addView(text);
+    }
+
+    private TextView addValueText() {
+        TextView text = new TextView(this);
+        text.setTextColor(Color.rgb(255, 90, 100));
+        text.setTextSize(13);
+        layout.addView(text);
+        return text;
     }
 
     private Button addButton(String value) {
@@ -147,11 +204,16 @@ public class MainActivity extends Activity {
         return button;
     }
 
-    private void addSlider(int min, int max, int progress) {
+    private SeekBar addSlider(int max, int progress) {
+        return addSlider(0, max, progress);
+    }
+
+    private SeekBar addSlider(int min, int max, int progress) {
         SeekBar bar = new SeekBar(this);
-        bar.setMax(max - min);
-        bar.setProgress(progress - min);
+        bar.setMax(max);
+        bar.setProgress(Math.max(min, Math.min(max, progress)));
         layout.addView(bar);
+        return bar;
     }
 
     private void toggleOverlay() {
@@ -165,7 +227,6 @@ public class MainActivity extends Activity {
         }
 
         Intent service = new Intent(this, TouchZoneService.class);
-
         if (!overlayOn) {
             service.putExtra("zone", zone);
             startService(service);
