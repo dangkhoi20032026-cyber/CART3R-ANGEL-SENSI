@@ -150,7 +150,14 @@ public class TouchZoneService extends Service {
                 Toast.LENGTH_SHORT).show());
 
         addButton("ẨN BẢNG ANGEL", this::hidePanel);
-        addButton("TẮT NÚT NỔI", this::stopSelf);
+        addButton("THOÁT ANGEL", () -> {
+    hidePanel();
+    stopSelf();
+
+    android.os.Process.killProcess(
+        android.os.Process.myPid()
+    );
+});
 
         TextView note = new TextView(this);
         note.setText("Bảng nổi hiển thị trên game. Các lựa chọn vùng hiện chỉ là giao diện, chưa thay đổi cảm ứng Free Fire.");
