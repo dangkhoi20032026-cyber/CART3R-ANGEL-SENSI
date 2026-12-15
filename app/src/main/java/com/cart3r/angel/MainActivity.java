@@ -6,21 +6,38 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.*;
+
+import rikka.shizuku.Shizuku;
 
 public class MainActivity extends Activity {
 
     private int zone = 0;
     private boolean overlayOn = false;
-
     private LinearLayout layout;
+    private TextView shizukuStatus;
+
+    private static final int REQUEST_CODE = 1001;
+
+    private final Shizuku.OnRequestPermissionResultListener permissionListener =
+        (requestCode, grantResult) -> {
+            if (requestCode == REQUEST_CODE) {
+                if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                    updateShizukuStatus("ĐÃ CẤP QUYỀN SHIZUKU");
+                } else {
+                    updateShizukuStatus("CHƯA ĐƯỢC CẤP QUYỀN");
+                }
+            }
+        };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        Shizuku.addRequestPermissionResultListener(permissionListener);
 
         layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -38,6 +55,18 @@ public class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, 10, 0, 25);
         layout.addView(title);
+
+        addText("SHIZUKU CONNECTION");
+
+        shizukuStatus = new TextView(this);
+        shizukuStatus.setTextColor(Color.WHITE);
+        shizukuStatus.setTextSize(15);
+        layout.addView(shizukuStatus);
+
+        Button connect = addButton("KẾT NỐI SHIZUKU");
+        connect.setOnClickListener(v -> connectShizuku());
+
+        updateShizukuStatus("ĐANG KIỂM TRA...");
 
         addText("TOUCH ZONE");
 
@@ -60,11 +89,42 @@ public class MainActivity extends Activity {
         toggle.setOnClickListener(v -> toggleOverlay());
 
         Button save = addButton("LƯU CẤU HÌNH");
-        save.setOnClickListener(v -> {
-            Toast.makeText(this, "Đã lưu cấu hình", Toast.LENGTH_SHORT).show();
-        });
+        save.setOnClickListener(v ->
+            Toast.makeText(this, "Đã lưu cấu hình", Toast.LENGTH_SHORT).show()
+        );
 
-        addText("Lưu ý: Các thanh điều chỉnh là cấu hình tham khảo, không trực tiếp thay đổi độ nhạy Free Fire.");
+        addText("Các thanh X/Y hiện là cấu hình tham khảo, chưa trực tiếp thay đổi độ nhạy Free Fire.");
+    }
+
+    private void connectShizuku() {
+        try {
+            if (!Shizuku.pingBinder()) {
+                updateShizukuStatus("SHIZUKU CHƯA CHẠY");
+                return;
+            }
+
+            if (Shizuku.isPreV11()) {
+                updateShizukuStatus("PHIÊN BẢN SHIZUKU KHÔNG HỖ TRỢ");
+                return;
+            }
+
+            if (Shizuku.checkSelfPermission()
+                    == PackageManager.PERMISSION_GRANTED) {
+                updateShizukuStatus("ĐÃ KẾT NỐI - ĐÃ CẤP QUYỀN");
+            } else {
+                Shizuku.requestPermission(REQUEST_CODE);
+                updateShizukuStatus("ĐANG CHỜ CẤP QUYỀN...");
+            }
+
+        } catch (Exception e) {
+            updateShizukuStatus("LỖI: " + e.getMessage());
+        }
+    }
+
+    private void updateShizukuStatus(String value) {
+        if (shizukuStatus != null) {
+            shizukuStatus.setText(value);
+        }
     }
 
     private void addText(String value) {
@@ -116,5 +176,11 @@ public class MainActivity extends Activity {
             overlayOn = false;
             Toast.makeText(this, "Đã tắt vùng chạm", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(permissionListener);
+        super.onDestroy();
     }
 }
