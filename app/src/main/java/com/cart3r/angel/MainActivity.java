@@ -10,6 +10,10 @@ import android.graphics.Color;
 import android.view.Gravity;
 import android.widget.*;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.util.concurrent.TimeUnit;
+
 import rikka.shizuku.Shizuku;
 
 public class MainActivity extends Activity {
@@ -19,6 +23,7 @@ public class MainActivity extends Activity {
     private LinearLayout layout;
     private TextView shizukuStatus;
     private TextView xValue, yValue, speedValue, swipeValue;
+    private TextView touchResult;
     private SeekBar xBar, yBar, speedBar, swipeBar;
 
     private static final int REQUEST_CODE = 1001;
@@ -70,6 +75,16 @@ public class MainActivity extends Activity {
         Button connect = addButton("KẾT NỐI SHIZUKU");
         connect.setOnClickListener(v -> connectShizuku());
         updateShizukuStatus("ĐANG KIỂM TRA...");
+
+        Button checkTouch = addButton("KIỂM TRA CẢM ỨNG");
+        checkTouch.setOnClickListener(v -> checkTouchDevices());
+
+        touchResult = new TextView(this);
+        touchResult.setTextColor(Color.rgb(255, 130, 140));
+        touchResult.setTextSize(13);
+        touchResult.setText("Chưa kiểm tra thiết bị cảm ứng.");
+        touchResult.setPadding(0, 8, 0, 12);
+        layout.addView(touchResult);
 
         addText("TOUCH ZONE");
         Button full = addButton("TOÀN MÀN HÌNH");
@@ -126,6 +141,82 @@ public class MainActivity extends Activity {
         toggle.setOnClickListener(v -> toggleOverlay());
 
         addText("Bộ xử lý toán học đã được thêm. Hiện tại ứng dụng chưa có nguồn nhận và cơ chế xuất sự kiện cảm ứng tương thích, nên các thông số chưa tác động trực tiếp lên Free Fire.");
+    }
+
+    private void checkTouchDevices() {
+        if (!Shizuku.pingBinder()) {
+            showTouchResult("Shizuku chưa chạy. Hãy mở Shizuku rồi thử lại.");
+            return;
+        }
+
+        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+            showTouchResult("ANGEL chưa được cấp quyền Shizuku. Nhấn KẾT NỐI SHIZUKU trước.");
+            connectShizuku();
+            return;
+        }
+
+        showTouchResult("ĐANG KIỂM TRA /dev/input ...");
+
+        new Thread(() -> {
+            Process process = null;
+            StringBuilder output = new StringBuilder();
+
+            try {
+                String command =
+                    "echo '--- DANH SÁCH /dev/input ---'; " +
+                    "ls -l /dev/input 2>&1; " +
+                    "echo; echo '--- THIẾT BỊ getevent ---'; " +
+                    "getevent -pl 2>&1";
+
+                process = Shizuku.newProcess(
+                    new String[]{"sh", "-c", command},
+                    null,
+                    null
+                );
+
+                boolean finished = process.waitFor(8, TimeUnit.SECONDS);
+
+                if (!finished) {
+                    process.destroy();
+                    output.append("Lệnh kiểm tra quá thời gian 8 giây.\n");
+                }
+
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(process.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        if (output.length() < 12000) {
+                            output.append(line).append('\n');
+                        } else {
+                            output.append("\\n... Đã rút gọn kết quả ...");
+                            break;
+                        }
+                    }
+                }
+
+                if (output.length() == 0) {
+                    output.append("Không nhận được dữ liệu. Có thể shell không được phép đọc thiết bị input.");
+                }
+            } catch (Exception e) {
+                output.append("LỖI KIỂM TRA: ")
+                      .append(e.getClass().getSimpleName())
+                      .append(": ")
+                      .append(e.getMessage());
+            } finally {
+                if (process != null) {
+                    process.destroy();
+                }
+            }
+
+            String result = output.toString();
+            runOnUiThread(() -> showTouchResult(result));
+        }).start();
+    }
+
+    private void showTouchResult(String value) {
+        if (touchResult != null) {
+            touchResult.setText(value);
+        }
     }
 
     private SeekBar.OnSeekBarChangeListener sliderListener(TextView label, String name) {
