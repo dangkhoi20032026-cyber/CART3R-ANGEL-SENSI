@@ -1,186 +1,209 @@
 
 package com.cart3r.angel;
 
-import android.app.Activity;
+import android.app.Service;
 import android.content.Intent;
-import android.net.Uri;
-import android.os.Bundle;
-import android.provider.Settings;
-import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.os.IBinder;
 import android.view.Gravity;
-import android.widget.*;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
-import rikka.shizuku.Shizuku;
+public class TouchZoneService extends Service {
 
-public class MainActivity extends Activity {
+    private WindowManager wm;
+    private TextView floating;
+    private LinearLayout panel;
+    private WindowManager.LayoutParams buttonParams;
+    private WindowManager.LayoutParams panelParams;
+    private boolean panelVisible = false;
 
-    private int zone = 0;
-    private boolean overlayOn = false;
-    private LinearLayout layout;
-    private TextView shizukuStatus;
-
-    private static final int REQUEST_CODE = 1001;
-
-    private final Shizuku.OnRequestPermissionResultListener permissionListener =
-        (requestCode, grantResult) -> {
-            if (requestCode == REQUEST_CODE) {
-                if (grantResult == PackageManager.PERMISSION_GRANTED) {
-                    updateShizukuStatus("ĐÃ CẤP QUYỀN SHIZUKU");
-                } else {
-                    updateShizukuStatus("CHƯA ĐƯỢC CẤP QUYỀN");
-                }
-            }
-        };
+    private int dp(int n) {
+        return (int) (n * getResources()
+                .getDisplayMetrics().density + 0.5f);
+    }
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (floating != null) return START_STICKY;
 
-        Shizuku.addRequestPermissionResultListener(permissionListener);
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
 
-        layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(24, 30, 24, 24);
-        layout.setBackgroundColor(Color.rgb(12, 12, 12));
+        floating = new TextView(this);
+        floating.setText("A");
+        floating.setTextColor(Color.WHITE);
+        floating.setTextSize(22);
+        floating.setGravity(Gravity.CENTER);
+        floating.setElevation(dp(8));
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(layout);
-        setContentView(scroll);
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(Color.rgb(180, 0, 20));
+        circle.setStroke(dp(2), Color.rgb(255, 65, 75));
+        floating.setBackground(circle);
+
+        buttonParams = new WindowManager.LayoutParams(
+                dp(56), dp(56),
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT
+        );
+
+        buttonParams.gravity = Gravity.TOP | Gravity.START;
+        buttonParams.x = dp(16);
+        buttonParams.y = dp(180);
+
+        floating.setOnTouchListener(new View.OnTouchListener() {
+            int startX, startY;
+            float downX, downY;
+            boolean moved;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        startX = buttonParams.x;
+                        startY = buttonParams.y;
+                        downX = e.getRawX();
+                        downY = e.getRawY();
+                        moved = false;
+                        return true;
+
+                    case MotionEvent.ACTION_MOVE:
+                        int dx = (int) (e.getRawX() - downX);
+                        int dy = (int) (e.getRawY() - downY);
+
+                        if (Math.abs(dx) + Math.abs(dy) > dp(5))
+                            moved = true;
+
+                        buttonParams.x = Math.max(0, startX + dx);
+                        buttonParams.y = Math.max(0, startY + dy);
+                        wm.updateViewLayout(floating, buttonParams);
+                        return true;
+
+                    case MotionEvent.ACTION_UP:
+                        if (!moved) togglePanel();
+                        return true;
+                }
+                return true;
+            }
+        });
+
+        wm.addView(floating, buttonParams);
+        return START_STICKY;
+    }
+
+    private void togglePanel() {
+        if (panelVisible) {
+            hidePanel();
+        } else {
+            showPanel();
+        }
+    }
+
+    private void showPanel() {
+        if (panel != null) return;
+
+        panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(14), dp(16), dp(14));
+        panel.setBackgroundColor(Color.rgb(15, 15, 15));
+
+        GradientDrawable border = new GradientDrawable();
+        border.setColor(Color.rgb(15, 15, 15));
+        border.setCornerRadius(dp(14));
+        border.setStroke(dp(2), Color.rgb(190, 0, 25));
+        panel.setBackground(border);
 
         TextView title = new TextView(this);
-        title.setText("CART3R ANGEL SENSI");
-        title.setTextColor(Color.RED);
-        title.setTextSize(26);
+        title.setText("CART3R ANGEL");
+        title.setTextColor(Color.rgb(255, 55, 65));
+        title.setTextSize(20);
         title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 10, 0, 25);
-        layout.addView(title);
+        panel.addView(title);
 
-        addText("SHIZUKU CONNECTION");
+        TextView status = new TextView(this);
+        status.setText("ANGEL OVERLAY ĐANG HOẠT ĐỘNG");
+        status.setTextColor(Color.WHITE);
+        status.setTextSize(13);
+        status.setPadding(0, dp(12), 0, dp(12));
+        panel.addView(status);
 
-        shizukuStatus = new TextView(this);
-        shizukuStatus.setTextColor(Color.WHITE);
-        shizukuStatus.setTextSize(15);
-        layout.addView(shizukuStatus);
+        addPanelButton("VÙNG CHẠM: TOÀN MÀN HÌNH");
+        addPanelButton("VÙNG CHẠM: NỬA PHẢI");
+        addPanelButton("ĐÓNG BẢNG ĐIỀU KHIỂN");
+        addPanelButton("TẮT ANGEL");
 
-        Button connect = addButton("KẾT NỐI SHIZUKU");
-        connect.setOnClickListener(v -> connectShizuku());
-
-        updateShizukuStatus("ĐANG KIỂM TRA...");
-
-        addText("TOUCH ZONE");
-
-        Button full = addButton("TOÀN MÀN HÌNH");
-        full.setOnClickListener(v -> zone = 0);
-
-        Button right = addButton("NỬA PHẢI MÀN HÌNH");
-        right.setOnClickListener(v -> zone = 1);
-
-        addText("SENSITIVITY X");
-        addSlider(1, 200, 100);
-
-        addText("SENSITIVITY Y");
-        addSlider(1, 200, 100);
-
-        addText("SWIPE SPEED");
-        addSlider(1, 100, 50);
-
-        Button toggle = addButton("BẬT / TẮT TOUCH ZONE");
-        toggle.setOnClickListener(v -> toggleOverlay());
-
-        Button save = addButton("LƯU CẤU HÌNH");
-        save.setOnClickListener(v ->
-            Toast.makeText(this, "Đã lưu cấu hình", Toast.LENGTH_SHORT).show()
+        panelParams = new WindowManager.LayoutParams(
+                dp(260), WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT
         );
 
-        addText("Các thanh X/Y hiện là cấu hình tham khảo, chưa trực tiếp thay đổi độ nhạy Free Fire.");
+        panelParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        panelParams.y = dp(100);
+
+        wm.addView(panel, panelParams);
+        panelVisible = true;
     }
 
-    private void connectShizuku() {
-        try {
-            if (!Shizuku.pingBinder()) {
-                updateShizukuStatus("SHIZUKU CHƯA CHẠY");
-                return;
-            }
-
-            if (Shizuku.isPreV11()) {
-                updateShizukuStatus("PHIÊN BẢN SHIZUKU KHÔNG HỖ TRỢ");
-                return;
-            }
-
-            if (Shizuku.checkSelfPermission()
-                    == PackageManager.PERMISSION_GRANTED) {
-                updateShizukuStatus("ĐÃ KẾT NỐI - ĐÃ CẤP QUYỀN");
-            } else {
-                Shizuku.requestPermission(REQUEST_CODE);
-                updateShizukuStatus("ĐANG CHỜ CẤP QUYỀN...");
-            }
-
-        } catch (Exception e) {
-            updateShizukuStatus("LỖI: " + e.getMessage());
-        }
-    }
-
-    private void updateShizukuStatus(String value) {
-        if (shizukuStatus != null) {
-            shizukuStatus.setText(value);
-        }
-    }
-
-    private void addText(String value) {
-        TextView text = new TextView(this);
-        text.setText(value);
-        text.setTextColor(Color.WHITE);
-        text.setTextSize(15);
-        text.setPadding(0, 18, 0, 8);
-        layout.addView(text);
-    }
-
-    private Button addButton(String value) {
-        Button button = new Button(this);
-        button.setText(value);
-        button.setTextColor(Color.WHITE);
-        button.setBackgroundTintList(
-            android.content.res.ColorStateList.valueOf(Color.rgb(170, 0, 0))
+    private void addPanelButton(String label) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextColor(Color.WHITE);
+        b.setTextSize(11);
+        b.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(
+                        Color.rgb(160, 0, 20)
+                )
         );
-        layout.addView(button);
-        return button;
-    }
 
-    private void addSlider(int min, int max, int progress) {
-        SeekBar bar = new SeekBar(this);
-        bar.setMax(max - min);
-        bar.setProgress(progress - min);
-        layout.addView(bar);
-    }
+        panel.addView(b);
 
-    private void toggleOverlay() {
-        if (!Settings.canDrawOverlays(this)) {
-            Intent intent = new Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:" + getPackageName())
-            );
-            startActivity(intent);
-            return;
-        }
-
-        Intent service = new Intent(this, TouchZoneService.class);
-
-        if (!overlayOn) {
-            service.putExtra("zone", zone);
-            startService(service);
-            overlayOn = true;
-            Toast.makeText(this, "Đã bật vùng chạm", Toast.LENGTH_SHORT).show();
+        if (label.equals("ĐÓNG BẢNG ĐIỀU KHIỂN")) {
+            b.setOnClickListener(v -> hidePanel());
+        } else if (label.equals("TẮT ANGEL")) {
+            b.setOnClickListener(v -> stopSelf());
         } else {
-            stopService(service);
-            overlayOn = false;
-            Toast.makeText(this, "Đã tắt vùng chạm", Toast.LENGTH_SHORT).show();
+            b.setOnClickListener(v ->
+                    android.widget.Toast.makeText(
+                            this,
+                            "Đây là lựa chọn giao diện, chưa thay đổi cảm ứng Free Fire",
+                            android.widget.Toast.LENGTH_SHORT
+                    ).show()
+            );
         }
+    }
+
+    private void hidePanel() {
+        if (panel != null) {
+            wm.removeView(panel);
+            panel = null;
+        }
+        panelVisible = false;
     }
 
     @Override
-    protected void onDestroy() {
-        Shizuku.removeRequestPermissionResultListener(permissionListener);
+    public void onDestroy() {
+        hidePanel();
+
+        if (floating != null && wm != null) {
+            wm.removeView(floating);
+            floating = null;
+        }
+
         super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
     }
 }
