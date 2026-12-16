@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
     private static final String OWNER_KEY = "CART3R_ANGEL_OWNER";
     private static final String USER_KEY = "CART3R_ANGEL_USER";
 
-    // Sẽ điền Android ID sau khi bạn gửi mã.
+    // Sẽ điền Android ID của máy OWNER sau.
     private static final String OWNER_DEVICE_ID = "CHUA_DANG_KY";
 
     private SharedPreferences prefs;
@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
 
         ScrollView scroll = new ScrollView(this);
@@ -68,18 +69,19 @@ public class MainActivity extends Activity {
         showLogin();
     }
 
-    // ===== DEVICE ID =====
+    // ===== ANDROID ID =====
 
-    private String getDeviceId() {
+    private String getAngelAndroidId() {
         String id = Settings.Secure.getString(
                 getContentResolver(),
                 Settings.Secure.ANDROID_ID
         );
+
         return id == null ? "KHONG_DOC_DUOC" : id;
     }
 
     private boolean isOwnerDevice() {
-        String currentId = getDeviceId();
+        String currentId = getAngelAndroidId();
 
         return !OWNER_DEVICE_ID.equals("CHUA_DANG_KY")
                 && currentId.equalsIgnoreCase(OWNER_DEVICE_ID);
@@ -93,13 +95,14 @@ public class MainActivity extends Activity {
         key = key.trim();
 
         if (isOwnerDevice()) {
-            return OWNER_KEY.equals(key) || USER_KEY.equals(key);
+            return OWNER_KEY.equals(key)
+                    || USER_KEY.equals(key);
         }
 
         return USER_KEY.equals(key);
     }
 
-    // ===== LOGIN =====
+    // ===== LOGIN SCREEN =====
 
     private void showLogin() {
         root.removeAllViews();
@@ -134,11 +137,12 @@ public class MainActivity extends Activity {
         passwordInput.setHint("Nhập key CART3R ANGEL");
         passwordInput.setTextSize(14);
         passwordInput.setInputType(
-                InputType.TYPE_CLASS_TEXT |
-                InputType.TYPE_TEXT_VARIATION_PASSWORD
+                InputType.TYPE_CLASS_TEXT
+                        | InputType.TYPE_TEXT_VARIATION_PASSWORD
         );
         passwordInput.setPadding(dp(14), dp(12), dp(14), dp(12));
         passwordInput.setBackground(background(panel, 10));
+
         root.addView(passwordInput,
                 new LinearLayout.LayoutParams(-1, dp(52)));
 
@@ -147,7 +151,9 @@ public class MainActivity extends Activity {
         addSection("THÔNG TIN THIẾT BỊ");
 
         TextView deviceInfo = new TextView(this);
-        deviceInfo.setText("ANDROID ID:\n" + getDeviceId());
+        deviceInfo.setText(
+                "ANDROID ID:\n" + getAngelAndroidId()
+        );
         deviceInfo.setTextColor(white);
         deviceInfo.setTextSize(12);
         deviceInfo.setPadding(dp(14), dp(14), dp(14), dp(14));
@@ -155,7 +161,7 @@ public class MainActivity extends Activity {
         root.addView(deviceInfo);
 
         addButton("SAO CHÉP ANDROID ID", v -> {
-            String id = getDeviceId();
+            String id = getAngelAndroidId();
 
             ClipboardManager clipboard =
                     (ClipboardManager) getSystemService(
@@ -166,6 +172,7 @@ public class MainActivity extends Activity {
                 clipboard.setPrimaryClip(
                         ClipData.newPlainText("Android ID", id)
                 );
+
                 Toast.makeText(
                         this,
                         "Đã sao chép Android ID",
@@ -186,6 +193,7 @@ public class MainActivity extends Activity {
                             : "ĐĂNG NHẬP USER THÀNH CÔNG",
                     Toast.LENGTH_SHORT
             ).show();
+
             buildUI();
         } else {
             Toast.makeText(
@@ -234,81 +242,114 @@ public class MainActivity extends Activity {
         addButton("NỬA TRÁI MÀN HÌNH", v -> selectZone("left"));
 
         addSection("ACCELERATION");
+
         accelerationValue = addValueText();
+
         accelerationBar = addSeekBar(
                 prefs.getInt("acceleration", 20),
                 100,
                 value -> {
-                    prefs.edit().putInt("acceleration", value).apply();
+                    prefs.edit()
+                            .putInt("acceleration", value)
+                            .apply();
+
                     accelerationValue.setText("Giá trị: " + value);
                 }
         );
+
         accelerationValue.setText(
                 "Giá trị: " + accelerationBar.getProgress()
         );
 
         addSection("SWIPE SPEED");
+
         swipeValue = addValueText();
+
         swipeBar = addSeekBar(
                 prefs.getInt("swipe_speed", 50),
                 100,
                 value -> {
-                    prefs.edit().putInt("swipe_speed", value).apply();
+                    prefs.edit()
+                            .putInt("swipe_speed", value)
+                            .apply();
+
                     swipeValue.setText("Giá trị: " + value);
                 }
         );
+
         swipeValue.setText(
                 "Giá trị: " + swipeBar.getProgress()
         );
 
         addSection("KHỞI ĐỘNG CÙNG ANDROID");
+
         boolean boot = prefs.getBoolean("boot_enabled", false);
+
         addButton(
-                boot ? "TẮT KHỞI ĐỘNG CÙNG ANDROID"
-                     : "BẬT KHỞI ĐỘNG CÙNG ANDROID",
+                boot
+                        ? "TẮT KHỞI ĐỘNG CÙNG ANDROID"
+                        : "BẬT KHỞI ĐỘNG CÙNG ANDROID",
                 v -> {
                     boolean next = !prefs.getBoolean(
                             "boot_enabled", false
                     );
-                    prefs.edit().putBoolean("boot_enabled", next).apply();
+
+                    prefs.edit()
+                            .putBoolean("boot_enabled", next)
+                            .apply();
+
                     Toast.makeText(
                             this,
-                            next ? "Đã lưu tùy chọn khởi động"
-                                 : "Đã tắt tùy chọn",
+                            next
+                                    ? "Đã lưu tùy chọn khởi động"
+                                    : "Đã tắt tùy chọn",
                             Toast.LENGTH_SHORT
                     ).show();
+
                     buildUI();
                 }
         );
 
         addSection("KIỂM TRA SHIZUKU");
+
         shizukuStatus = addValueText();
         checkShizuku();
-        addButton("KIỂM TRA LẠI SHIZUKU", v -> checkShizuku());
+
+        addButton(
+                "KIỂM TRA LẠI SHIZUKU",
+                v -> checkShizuku()
+        );
 
         addSection("FREE FIRE MONITOR");
+
         monitorStatus = addValueText();
         refreshGameStatus();
 
-        addButton("LÀM MỚI TRẠNG THÁI", v -> refreshGameStatus());
+        addButton(
+                "LÀM MỚI TRẠNG THÁI",
+                v -> refreshGameStatus()
+        );
+
         addButton("MỞ CÀI ĐẶT TRỢ NĂNG", v -> {
-            startActivity(new Intent(
+            Intent intent = new Intent(
                     Settings.ACTION_ACCESSIBILITY_SETTINGS
-            ));
+            );
+            startActivity(intent);
         });
 
         addSection("TÀI KHOẢN");
         addButton("ĐĂNG XUẤT", v -> showLogin());
 
         addSection("THÔNG TIN ỨNG DỤNG");
+
         TextView info = new TextView(this);
         info.setText(
-                "CART3R ANGEL SENSI\n" +
-                "Version: 2.0\n" +
-                "Package: com.cart3r.angel\n\n" +
-                "Acceleration và Swipe Speed hiện được lưu " +
-                "trong cấu hình ANGEL. Chúng chưa trực tiếp thay đổi " +
-                "luồng cảm ứng hoặc độ nhạy trong Free Fire."
+                "CART3R ANGEL SENSI\n"
+                        + "Version: 2.0\n"
+                        + "Package: com.cart3r.angel\n\n"
+                        + "Acceleration và Swipe Speed hiện được lưu "
+                        + "trong cấu hình ANGEL. Chúng chưa trực tiếp thay đổi "
+                        + "luồng cảm ứng hoặc độ nhạy trong Free Fire."
         );
         info.setTextColor(gray);
         info.setTextSize(12);
@@ -344,6 +385,7 @@ public class MainActivity extends Activity {
 
         LinearLayout.LayoutParams lp =
                 new LinearLayout.LayoutParams(-1, dp(49));
+
         lp.bottomMargin = dp(7);
 
         root.addView(button, lp);
@@ -356,7 +398,12 @@ public class MainActivity extends Activity {
         text.setTextSize(12);
         text.setPadding(dp(12), dp(10), dp(12), dp(10));
         text.setBackground(background(panel, 9));
-        root.addView(text, new LinearLayout.LayoutParams(-1, -2));
+
+        root.addView(
+                text,
+                new LinearLayout.LayoutParams(-1, -2)
+        );
+
         return text;
     }
 
@@ -372,13 +419,16 @@ public class MainActivity extends Activity {
 
         bar.setOnSeekBarChangeListener(
                 new SeekBar.OnSeekBarChangeListener() {
+
             @Override
             public void onProgressChanged(
                     SeekBar seekBar,
                     int value,
                     boolean fromUser
             ) {
-                if (fromUser) callback.accept(value);
+                if (fromUser) {
+                    callback.accept(value);
+                }
             }
 
             @Override
@@ -391,10 +441,12 @@ public class MainActivity extends Activity {
         return bar;
     }
 
-    // ===== CONFIG =====
+    // ===== CONFIGURATION =====
 
     private void selectZone(String zone) {
-        prefs.edit().putString("touch_zone", zone).apply();
+        prefs.edit()
+                .putString("touch_zone", zone)
+                .apply();
 
         String name = zone.equals("full")
                 ? "Toàn màn hình"
@@ -403,39 +455,57 @@ public class MainActivity extends Activity {
                 : "Nửa trái màn hình";
 
         Toast.makeText(
-                this, "Đã chọn: " + name, Toast.LENGTH_SHORT
+                this,
+                "Đã chọn: " + name,
+                Toast.LENGTH_SHORT
         ).show();
     }
 
     private void saveConfig() {
         prefs.edit()
-                .putInt("saved_acceleration",
-                        prefs.getInt("acceleration", 20))
-                .putInt("saved_swipe_speed",
-                        prefs.getInt("swipe_speed", 50))
-                .putString("saved_touch_zone",
-                        prefs.getString("touch_zone", "full"))
+                .putInt(
+                        "saved_acceleration",
+                        prefs.getInt("acceleration", 20)
+                )
+                .putInt(
+                        "saved_swipe_speed",
+                        prefs.getInt("swipe_speed", 50)
+                )
+                .putString(
+                        "saved_touch_zone",
+                        prefs.getString("touch_zone", "full")
+                )
                 .apply();
 
         Toast.makeText(
-                this, "Đã lưu cấu hình", Toast.LENGTH_SHORT
+                this,
+                "Đã lưu cấu hình",
+                Toast.LENGTH_SHORT
         ).show();
     }
 
     private void loadConfig() {
         prefs.edit()
-                .putInt("acceleration",
-                        prefs.getInt("saved_acceleration", 20))
-                .putInt("swipe_speed",
-                        prefs.getInt("saved_swipe_speed", 50))
-                .putString("touch_zone",
-                        prefs.getString("saved_touch_zone", "full"))
+                .putInt(
+                        "acceleration",
+                        prefs.getInt("saved_acceleration", 20)
+                )
+                .putInt(
+                        "swipe_speed",
+                        prefs.getInt("saved_swipe_speed", 50)
+                )
+                .putString(
+                        "touch_zone",
+                        prefs.getString("saved_touch_zone", "full")
+                )
                 .apply();
 
         buildUI();
 
         Toast.makeText(
-                this, "Đã tải cấu hình", Toast.LENGTH_SHORT
+                this,
+                "Đã tải cấu hình",
+                Toast.LENGTH_SHORT
         ).show();
     }
 
@@ -454,9 +524,10 @@ public class MainActivity extends Activity {
 
             shizukuStatus.setText(
                     available
-                    ? "Shizuku: ĐÃ KẾT NỐI"
-                    : "Shizuku: CHƯA KẾT NỐI"
+                            ? "Shizuku: ĐÃ KẾT NỐI"
+                            : "Shizuku: CHƯA KẾT NỐI"
             );
+
         } catch (Exception e) {
             shizukuStatus.setText(
                     "Shizuku: CHƯA CÓ API / CHƯA KẾT NỐI"
@@ -469,20 +540,26 @@ public class MainActivity extends Activity {
     private void refreshGameStatus() {
         if (monitorStatus == null) return;
 
-        boolean active = prefs.getBoolean("ff_foreground", false);
+        boolean active = prefs.getBoolean(
+                "ff_foreground", false
+        );
+
         String pkg = prefs.getString("ff_package", "");
 
         monitorStatus.setText(
                 active
-                ? "ĐÃ PHÁT HIỆN FREE FIRE\n" + pkg
-                : "CHƯA PHÁT HIỆN FREE FIRE\n" +
-                  "Kiểm tra dịch vụ ANGEL Game Monitor."
+                        ? "ĐÃ PHÁT HIỆN FREE FIRE\n" + pkg
+                        : "CHƯA PHÁT HIỆN FREE FIRE\n"
+                        + "Kiểm tra dịch vụ ANGEL Game Monitor."
         );
     }
 
     // ===== DRAWABLE =====
 
-    private GradientDrawable background(int color, int radius) {
+    private GradientDrawable background(
+            int color,
+            int radius
+    ) {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
         drawable.setCornerRadius(dp(radius));
@@ -491,7 +568,8 @@ public class MainActivity extends Activity {
 
     private int dp(int value) {
         return (int) (
-                value * getResources().getDisplayMetrics().density
+                value * getResources()
+                        .getDisplayMetrics().density
         );
     }
 
