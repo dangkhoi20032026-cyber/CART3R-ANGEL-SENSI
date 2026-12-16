@@ -169,7 +169,7 @@ public class MainActivity extends Activity {
 
                 String token = result.getString("token");
                 String role = result.optString("role", "USER");
-                long expiry = result.optLong("key_expires_at", 0);
+                long expiry = result.optLong("expires_at", 0);
 
                 if (!result.optBoolean("success", false)
                         || !"USER".equals(role)
