@@ -1,3 +1,4 @@
+
 package com.cart3r.angel;
 
 import android.app.Service;
@@ -10,7 +11,6 @@ import android.os.IBinder;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -40,6 +40,15 @@ public class TouchZoneService extends Service {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         zone = prefs.getInt("zone", 0);
+
+        if (android.os.Build.VERSION.SDK_INT >= 23
+                && !android.provider.Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "ANGEL cần quyền hiển thị trên ứng dụng khác",
+                    Toast.LENGTH_LONG).show();
+            stopSelf();
+            return;
+        }
+
         createFloatingButton();
     }
 
@@ -98,11 +107,15 @@ public class TouchZoneService extends Service {
                 case MotionEvent.ACTION_MOVE:
                     int dx = (int) (e.getRawX() - downX);
                     int dy = (int) (e.getRawY() - downY);
-                    if (Math.abs(dx) + Math.abs(dy) > dp(6)) dragging = true;
+                    if (Math.abs(dx) + Math.abs(dy) > dp(6)) {
+                        dragging = true;
+                    }
                     if (dragging) {
                         buttonParams.x = Math.max(0, startX + dx);
                         buttonParams.y = Math.max(0, startY + dy);
-                        wm.updateViewLayout(floating, buttonParams);
+                        try {
+                            wm.updateViewLayout(floating, buttonParams);
+                        } catch (Exception ignored) { }
                     }
                     return true;
 
@@ -157,7 +170,8 @@ public class TouchZoneService extends Service {
         addButton(zone == 0 ? "✓ TOÀN MÀN HÌNH" : "TOÀN MÀN HÌNH", () -> {
             zone = 0;
             prefs.edit().putInt("zone", zone).apply();
-            Toast.makeText(this, "Đã chọn toàn màn hình", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Đã chọn toàn màn hình",
+                    Toast.LENGTH_SHORT).show();
             hidePanel();
             showPanel();
         });
@@ -165,20 +179,22 @@ public class TouchZoneService extends Service {
         addButton(zone == 1 ? "✓ NỬA PHẢI MÀN HÌNH" : "NỬA PHẢI MÀN HÌNH", () -> {
             zone = 1;
             prefs.edit().putInt("zone", zone).apply();
-            Toast.makeText(this, "Đã chọn nửa phải màn hình", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Đã chọn nửa phải màn hình",
+                    Toast.LENGTH_SHORT).show();
             hidePanel();
             showPanel();
         });
 
         addButton("ẨN BẢNG ANGEL", this::hidePanel);
+
         addButton("THOÁT ANGEL", () -> {
             hidePanel();
             stopSelf();
-            android.os.Process.killProcess(android.os.Process.myPid());
         });
 
         TextView note = new TextView(this);
-        note.setText("Các thanh trượt được lưu trong ANGEL. Chúng chỉ lưu thông số; hiện chưa có cơ chế nhận và xuất cảm ứng để tác động trực tiếp lên Free Fire.");
+        note.setText("Các thanh trượt lưu thông số trong ANGEL. "
+                + "Chúng chưa thay đổi tọa độ cảm ứng trong Free Fire.");
         note.setTextColor(Color.GRAY);
         note.setTextSize(10);
         note.setPadding(dp(2), dp(6), dp(2), 0);
@@ -186,7 +202,8 @@ public class TouchZoneService extends Service {
 
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(
                 dp(300),
-                Math.min((int) (getResources().getDisplayMetrics().heightPixels * 0.78f),
+                Math.min(
+                        (int) (getResources().getDisplayMetrics().heightPixels * 0.78f),
                         dp(560)),
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -212,30 +229,44 @@ public class TouchZoneService extends Service {
 
         SeekBar bar = new SeekBar(this);
         bar.setMax(max - min);
+
         int current = prefs.getInt(key, defaultValue);
         current = Math.max(min, Math.min(max, current));
         bar.setProgress(current - min);
+
         panel.addView(bar, new LinearLayout.LayoutParams(-1, dp(34)));
 
         Runnable updateLabel = () -> {
             int value = bar.getProgress() + min;
-            if (multiplier) label.setText(title + ": " + (value / 100.0f) + "x");
-            else if ("acceleration".equals(key))
+
+            if (multiplier) {
+                label.setText(title + ": " + (value / 100.0f) + "x");
+            } else if ("acceleration".equals(key)) {
                 label.setText(title + ": " + (value / 10.0f) + "x");
-            else label.setText(title + ": " + value);
+            } else {
+                label.setText(title + ": " + value);
+            }
         };
+
         updateLabel.run();
 
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+            public void onProgressChanged(SeekBar seekBar, int progress,
+                                          boolean fromUser) {
                 int value = progress + min;
                 updateLabel.run();
-                if (fromUser) prefs.edit().putInt(key, value).apply();
+
+                if (fromUser) {
+                    prefs.edit().putInt(key, value).apply();
+                }
             }
 
-            @Override public void onStartTrackingTouch(SeekBar seekBar) { }
-            @Override public void onStopTrackingTouch(SeekBar seekBar) { }
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) { }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) { }
         });
     }
 
@@ -250,8 +281,10 @@ public class TouchZoneService extends Service {
         b.setBackground(bg(Color.rgb(145, 0, 18), 10,
                 Color.rgb(220, 35, 50), 1));
 
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(42));
+        LinearLayout.LayoutParams lp =
+                new LinearLayout.LayoutParams(-1, dp(42));
         lp.bottomMargin = dp(7);
+
         panel.addView(b, lp);
         b.setOnClickListener(v -> action.run());
     }
@@ -260,22 +293,28 @@ public class TouchZoneService extends Service {
         if (panel != null) {
             try {
                 Object tag = panel.getTag();
-                if (tag instanceof ScrollView) wm.removeView((ScrollView) tag);
+                if (tag instanceof ScrollView) {
+                    wm.removeView((ScrollView) tag);
+                }
             } catch (Exception ignored) { }
+
             panel = null;
         }
+
         panelVisible = false;
     }
 
     @Override
     public void onDestroy() {
         hidePanel();
+
         if (floating != null) {
             try {
                 wm.removeView(floating);
             } catch (Exception ignored) { }
             floating = null;
         }
+
         super.onDestroy();
     }
 
