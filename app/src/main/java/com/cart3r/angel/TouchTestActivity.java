@@ -1,4 +1,3 @@
-
 package com.cart3r.angel;
 
 import android.app.Activity;
@@ -6,20 +5,22 @@ import android.os.Bundle;
 import android.graphics.*;
 import android.view.*;
 import android.widget.*;
+import android.content.SharedPreferences;
 
 public class TouchTestActivity extends Activity {
 
     private static final String PREFS = "angel_motion";
+
     private SeekBar xBar, yBar;
     private TextView xLabel, yLabel, result;
     private TouchTestView testView;
+    private SharedPreferences prefs;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        android.content.SharedPreferences prefs =
-            getSharedPreferences(PREFS, MODE_PRIVATE);
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -35,15 +36,19 @@ public class TouchTestActivity extends Activity {
 
         xLabel = label(root, "STRETCH X");
         xBar = slider(root, prefs.getInt("stretch_x", 100));
+
         yLabel = label(root, "STRETCH Y");
         yBar = slider(root, prefs.getInt("stretch_y", 100));
 
         xBar.setOnSeekBarChangeListener(listener());
         yBar.setOnSeekBarChangeListener(listener());
+
         updateLabels();
 
         result = label(root, "Kéo ngón tay trong vùng bên dưới");
+
         testView = new TouchTestView();
+
         root.addView(testView, new LinearLayout.LayoutParams(
             -1, 0, 1
         ));
@@ -52,6 +57,11 @@ public class TouchTestActivity extends Activity {
         reset.setText("XÓA ĐƯỜNG VẼ");
         reset.setOnClickListener(v -> testView.clear());
         root.addView(reset);
+
+        Button back = new Button(this);
+        back.setText("QUAY LẠI");
+        back.setOnClickListener(v -> finish());
+        root.addView(back);
 
         setContentView(root);
     }
@@ -76,27 +86,51 @@ public class TouchTestActivity extends Activity {
 
     private SeekBar.OnSeekBarChangeListener listener() {
         return new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar b, int p, boolean user) {
+
+            @Override
+            public void onProgressChanged(
+                SeekBar bar, int progress, boolean user
+            ) {
                 updateLabels();
-                if (testView != null) testView.invalidate();
+
+                if (user) {
+                    prefs.edit()
+                        .putInt("stretch_x",
+                            xBar.getProgress() + 10)
+                        .putInt("stretch_y",
+                            yBar.getProgress() + 10)
+                        .apply();
+                }
+
+                if (testView != null) {
+                    testView.invalidate();
+                }
             }
-            public void onStartTrackingTouch(SeekBar b) {}
-            public void onStopTrackingTouch(SeekBar b) {}
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {}
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {}
         };
     }
 
     private void updateLabels() {
         int x = xBar.getProgress() + 10;
         int y = yBar.getProgress() + 10;
+
         xLabel.setText("X: " + (x / 100f) + "x");
         yLabel.setText("Y: " + (y / 100f) + "x");
     }
 
     private class TouchTestView extends View {
-        Paint paint = new Paint(3);
+
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         Path original = new Path();
         Path transformed = new Path();
-        float rawX, rawY, mappedX, mappedY;
+
+        float rawX, rawY;
+        float mappedX, mappedY;
         boolean touching = false;
 
         TouchTestView() {
@@ -104,51 +138,59 @@ public class TouchTestActivity extends Activity {
             setBackgroundColor(Color.rgb(25, 25, 28));
         }
 
-        protected void onDraw(Canvas c) {
-            super.onDraw(c);
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
 
             float cx = getWidth() / 2f;
             float cy = getHeight() / 2f;
 
-            paint.setColor(Color.DKGRAY);
+            paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(1);
-            for (int x = 0; x < getWidth(); x += 40)
-                c.drawLine(x, 0, x, getHeight(), paint);
-            for (int y = 0; y < getHeight(); y += 40)
-                c.drawLine(0, y, getWidth(), y, paint);
+            paint.setColor(Color.DKGRAY);
+
+            for (int x = 0; x < getWidth(); x += 40) {
+                canvas.drawLine(x, 0, x, getHeight(), paint);
+            }
+
+            for (int y = 0; y < getHeight(); y += 40) {
+                canvas.drawLine(0, y, getWidth(), y, paint);
+            }
 
             paint.setColor(Color.GRAY);
             paint.setStrokeWidth(2);
-            c.drawLine(cx, 0, cx, getHeight(), paint);
-            c.drawLine(0, cy, getWidth(), cy, paint);
 
-            paint.setStyle(Paint.Style.STROKE);
+            canvas.drawLine(cx, 0, cx, getHeight(), paint);
+            canvas.drawLine(0, cy, getWidth(), cy, paint);
+
             paint.setStrokeWidth(5);
-
             paint.setColor(Color.WHITE);
-            c.drawPath(original, paint);
+            canvas.drawPath(original, paint);
 
             paint.setColor(Color.RED);
-            c.drawPath(transformed, paint);
+            canvas.drawPath(transformed, paint);
 
             paint.setStyle(Paint.Style.FILL);
             paint.setTextSize(14);
             paint.setColor(Color.WHITE);
-            c.drawText("TRẮNG: GỐC", 12, 24, paint);
+            canvas.drawText("TRANG: GOC", 12, 24, paint);
+
             paint.setColor(Color.RED);
-            c.drawText("ĐỎ: SAU X/Y", 12, 46, paint);
+            canvas.drawText("DO: SAU X/Y", 12, 46, paint);
 
             if (touching) {
                 paint.setColor(Color.WHITE);
-                c.drawCircle(rawX, rawY, 7, paint);
+                canvas.drawCircle(rawX, rawY, 7, paint);
+
                 paint.setColor(Color.RED);
-                c.drawCircle(mappedX, mappedY, 7, paint);
+                canvas.drawCircle(mappedX, mappedY, 7, paint);
             }
         }
 
-        public boolean onTouchEvent(android.view.MotionEvent e) {
-            float x = e.getX();
-            float y = e.getY();
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            float x = event.getX();
+            float y = event.getY();
 
             float scaleX = (xBar.getProgress() + 10) / 100f;
             float scaleY = (yBar.getProgress() + 10) / 100f;
@@ -164,25 +206,33 @@ public class TouchTestActivity extends Activity {
             mappedX = tx;
             mappedY = ty;
 
-            if (e.getAction() == MotionEvent.ACTION_DOWN) {
+            int action = event.getAction();
+
+            if (action == MotionEvent.ACTION_DOWN) {
                 original.reset();
                 transformed.reset();
+
                 original.moveTo(x, y);
                 transformed.moveTo(tx, ty);
+
                 touching = true;
-            } else if (e.getAction() == MotionEvent.ACTION_MOVE) {
+
+            } else if (action == MotionEvent.ACTION_MOVE) {
                 original.lineTo(x, y);
                 transformed.lineTo(tx, ty);
-            } else if (e.getAction() == MotionEvent.ACTION_UP ||
-                       e.getAction() == MotionEvent.ACTION_CANCEL) {
+
+            } else if (action == MotionEvent.ACTION_UP ||
+                       action == MotionEvent.ACTION_CANCEL) {
+
                 original.lineTo(x, y);
                 transformed.lineTo(tx, ty);
+
                 touching = false;
             }
 
             result.setText(
-                "GỐC: X=" + (int)x + " Y=" + (int)y +
-                "\nSAU X/Y: X=" + (int)tx + " Y=" + (int)ty
+                "GOC: X=" + (int) x + " Y=" + (int) y +
+                "\nSAU X/Y: X=" + (int) tx + " Y=" + (int) ty
             );
 
             invalidate();
