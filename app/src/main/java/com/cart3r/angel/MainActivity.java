@@ -8,11 +8,8 @@ import android.provider.Settings;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.view.Gravity;
+import android.view.InputDevice;
 import android.widget.*;
-
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.util.concurrent.TimeUnit;
 
 import rikka.shizuku.Shizuku;
 
@@ -140,82 +137,56 @@ public class MainActivity extends Activity {
         Button toggle = addButton("BẬT / TẮT ANGEL");
         toggle.setOnClickListener(v -> toggleOverlay());
 
-        addText("Bộ xử lý toán học đã được thêm. Hiện tại ứng dụng chưa có nguồn nhận và cơ chế xuất sự kiện cảm ứng tương thích, nên các thông số chưa tác động trực tiếp lên Free Fire.");
+        addText("Kiểm tra này chỉ liệt kê thiết bị Android công khai. Nó không đọc hoặc thay đổi cảm ứng bên trong Free Fire.");
     }
 
     private void checkTouchDevices() {
-        if (!Shizuku.pingBinder()) {
-            showTouchResult("Shizuku chưa chạy. Hãy mở Shizuku rồi thử lại.");
-            return;
-        }
+        StringBuilder result = new StringBuilder();
+        result.append("THIẾT BỊ INPUT ANDROID\\n");
 
-        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
-            showTouchResult("ANGEL chưa được cấp quyền Shizuku. Nhấn KẾT NỐI SHIZUKU trước.");
-            connectShizuku();
-            return;
-        }
+        try {
+            int[] ids = InputDevice.getDeviceIds();
 
-        showTouchResult("ĐANG KIỂM TRA /dev/input ...");
+            if (ids == null || ids.length == 0) {
+                result.append("Android không trả về thiết bị input nào.");
+            } else {
+                int count = 0;
+                for (int id : ids) {
+                    InputDevice device = InputDevice.getDevice(id);
+                    if (device == null) continue;
 
-        new Thread(() -> {
-            Process process = null;
-            StringBuilder output = new StringBuilder();
+                    int sources = device.getSources();
+                    boolean touchscreen =
+                        (sources & InputDevice.SOURCE_TOUCHSCREEN)
+                        == InputDevice.SOURCE_TOUCHSCREEN;
 
-            try {
-                String command =
-                    "echo '--- DANH SÁCH /dev/input ---'; " +
-                    "ls -l /dev/input 2>&1; " +
-                    "echo; echo '--- THIẾT BỊ getevent ---'; " +
-                    "getevent -pl 2>&1";
-
-                process = Shizuku.newProcess(
-                    new String[]{"sh", "-c", command},
-                    null,
-                    null
-                );
-
-                boolean finished = process.waitFor(8, TimeUnit.SECONDS);
-
-                if (!finished) {
-                    process.destroy();
-                    output.append("Lệnh kiểm tra quá thời gian 8 giây.\n");
+                    result.append("\\n")
+                          .append(touchscreen ? "[TOUCHSCREEN] " : "[INPUT] ")
+                          .append(device.getName())
+                          .append("\\nID: ").append(id)
+                          .append(" | Vendor: ").append(device.getVendorId())
+                          .append(" | Product: ").append(device.getProductId())
+                          .append("\\nSources: 0x")
+                          .append(Integer.toHexString(sources))
+                          .append("\\n");
+                    count++;
                 }
 
-                try (BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(process.getInputStream()))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        if (output.length() < 12000) {
-                            output.append(line).append('\n');
-                        } else {
-                            output.append("\\n... Đã rút gọn kết quả ...");
-                            break;
-                        }
-                    }
-                }
-
-                if (output.length() == 0) {
-                    output.append("Không nhận được dữ liệu. Có thể shell không được phép đọc thiết bị input.");
-                }
-            } catch (Exception e) {
-                output.append("LỖI KIỂM TRA: ")
-                      .append(e.getClass().getSimpleName())
-                      .append(": ")
-                      .append(e.getMessage());
-            } finally {
-                if (process != null) {
-                    process.destroy();
+                if (count == 0) {
+                    result.append("Không đọc được thông tin thiết bị.");
                 }
             }
 
-            String result = output.toString();
-            runOnUiThread(() -> showTouchResult(result));
-        }).start();
-    }
+            result.append("\\nLưu ý: danh sách này không chứng minh ứng dụng có quyền chặn hoặc phát lại thao tác chạm.");
+        } catch (Exception e) {
+            result.append("LỖI: ")
+                  .append(e.getClass().getSimpleName())
+                  .append(": ")
+                  .append(e.getMessage());
+        }
 
-    private void showTouchResult(String value) {
         if (touchResult != null) {
-            touchResult.setText(value);
+            touchResult.setText(result.toString());
         }
     }
 
