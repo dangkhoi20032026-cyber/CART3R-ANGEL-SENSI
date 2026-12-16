@@ -1,4 +1,3 @@
-
 package com.cart3r.angel;
 
 import android.app.Activity;
@@ -25,19 +24,16 @@ public class MainActivity extends Activity {
     private LinearLayout layout;
     private TextView shizukuStatus;
     private TextView xValue, yValue, speedValue, swipeValue;
-    private TextView touchResult;
+    private TextView touchResult, gameStatus;
     private SeekBar xBar, yBar, speedBar, swipeBar;
 
     private IInputCheckService inputCheckService;
     private boolean inputCheckBound = false;
 
-    private static final int REQUEST_CODE = 1001;
-    private static final String PREFS = "angel_motion";
-
     private final Shizuku.UserServiceArgs inputCheckArgs =
         new Shizuku.UserServiceArgs(
             new ComponentName(
-                "com.cart3r.angel",
+                BuildConfig.APPLICATION_ID,
                 InputCheckUserService.class.getName()
             )
         ).daemon(false)
@@ -47,22 +43,23 @@ public class MainActivity extends Activity {
 
     private final ServiceConnection inputCheckConnection =
         new ServiceConnection() {
+            @Override
+            public void onServiceConnected(ComponentName name, IBinder service) {
+                inputCheckService =
+                    IInputCheckService.Stub.asInterface(service);
+                inputCheckBound = true;
+                runInputCheckRemote();
+            }
 
-        @Override
-        public void onServiceConnected(ComponentName name, IBinder service) {
-            inputCheckService =
-                IInputCheckService.Stub.asInterface(service);
+            @Override
+            public void onServiceDisconnected(ComponentName name) {
+                inputCheckService = null;
+                inputCheckBound = false;
+            }
+        };
 
-            inputCheckBound = true;
-            runInputCheckRemote();
-        }
-
-        @Override
-        public void onServiceDisconnected(ComponentName name) {
-            inputCheckService = null;
-            inputCheckBound = false;
-        }
-    };
+    private static final int REQUEST_CODE = 1001;
+    private static final String PREFS = "angel_motion";
 
     private final Shizuku.OnRequestPermissionResultListener permissionListener =
         (requestCode, grantResult) -> {
@@ -78,7 +75,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         Shizuku.addRequestPermissionResultListener(permissionListener);
 
         android.content.SharedPreferences prefs =
@@ -115,12 +111,10 @@ public class MainActivity extends Activity {
         Button checkTouch = addButton("KIỂM TRA CẢM ỨNG");
         checkTouch.setOnClickListener(v -> checkTouchDevices());
 
-        Button checkInputPermission =
-            addButton("KIỂM TRA QUYỀN INPUT");
+        Button checkInputPermission = addButton("KIỂM TRA QUYỀN INPUT");
         checkInputPermission.setOnClickListener(v -> checkInputAccess());
 
-        Button checkViaShizuku =
-            addButton("KIỂM TRA INPUT QUA SHIZUKU");
+        Button checkViaShizuku = addButton("KIỂM TRA INPUT QUA SHIZUKU");
         checkViaShizuku.setOnClickListener(v -> checkInputViaShizuku());
 
         touchResult = new TextView(this);
@@ -130,28 +124,36 @@ public class MainActivity extends Activity {
         touchResult.setPadding(0, 8, 0, 12);
         layout.addView(touchResult);
 
+        addText("FREE FIRE MONITOR");
+
+        gameStatus = new TextView(this);
+        gameStatus.setTextColor(Color.rgb(255, 130, 140));
+        gameStatus.setTextSize(14);
+        gameStatus.setPadding(0, 8, 0, 12);
+        layout.addView(gameStatus);
+        refreshGameStatus();
+
+        Button accessibility = addButton("MỞ CÀI ĐẶT TRỢ NĂNG");
+        accessibility.setOnClickListener(v ->
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        );
+
         addText("TOUCH ZONE");
 
         Button full = addButton("TOÀN MÀN HÌNH");
         full.setOnClickListener(v -> {
             zone = 0;
             prefs.edit().putInt("zone", zone).apply();
-            Toast.makeText(
-                this,
-                "Đã chọn toàn màn hình",
-                Toast.LENGTH_SHORT
-            ).show();
+            Toast.makeText(this, "Đã chọn toàn màn hình",
+                Toast.LENGTH_SHORT).show();
         });
 
         Button right = addButton("NỬA PHẢI MÀN HÌNH");
         right.setOnClickListener(v -> {
             zone = 1;
             prefs.edit().putInt("zone", zone).apply();
-            Toast.makeText(
-                this,
-                "Đã chọn nửa phải màn hình",
-                Toast.LENGTH_SHORT
-            ).show();
+            Toast.makeText(this, "Đã chọn nửa phải màn hình",
+                Toast.LENGTH_SHORT).show();
         });
 
         zone = prefs.getInt("zone", 0);
@@ -168,18 +170,14 @@ public class MainActivity extends Activity {
 
         addText("ACCELERATION");
         speedValue = addValueText();
-        speedBar = addSlider(
-            10, 100, prefs.getInt("acceleration", 20)
-        );
+        speedBar = addSlider(10, 100, prefs.getInt("acceleration", 20));
         speedBar.setOnSeekBarChangeListener(
             sliderListener(speedValue, "ACCEL")
         );
 
         addText("SWIPE SPEED");
         swipeValue = addValueText();
-        swipeBar = addSlider(
-            1, 100, prefs.getInt("swipe_speed", 50)
-        );
+        swipeBar = addSlider(1, 100, prefs.getInt("swipe_speed", 50));
         swipeBar.setOnSeekBarChangeListener(
             sliderListener(swipeValue, "SWIPE")
         );
@@ -196,26 +194,42 @@ public class MainActivity extends Activity {
                 .putInt("zone", zone)
                 .apply();
 
-            Toast.makeText(
-                this,
-                "Đã lưu cấu hình ANGEL",
-                Toast.LENGTH_SHORT
-            ).show();
+            Toast.makeText(this, "Đã lưu cấu hình ANGEL",
+                Toast.LENGTH_SHORT).show();
         });
 
         Button toggle = addButton("BẬT / TẮT ANGEL");
         toggle.setOnClickListener(v -> toggleOverlay());
 
-        Button test = addButton("THỬ NGHIỆM CẢM ỨNG X/Y");
-        test.setOnClickListener(v ->
-            startActivity(new Intent(this, TouchTestActivity.class))
-        );
-
         addText(
-            "Các nút kiểm tra chỉ đọc thông tin Android và quyền truy cập " +
-            "của tiến trình ANGEL. Chúng không chặn, ghi hoặc phát lại " +
-            "thao tác chạm trong Free Fire."
+            "Các nút kiểm tra chỉ đọc thông tin Android và quyền truy cập. " +
+            "Các thanh X/Y lưu cấu hình tham khảo, không trực tiếp thay đổi " +
+            "luồng cảm ứng trong Free Fire."
         );
+    }
+
+    private void refreshGameStatus() {
+        if (gameStatus == null) return;
+
+        boolean active = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getBoolean("ff_foreground", false);
+
+        String pkg = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getString("ff_package", "");
+
+        if (active) {
+            gameStatus.setText("ĐÃ PHÁT HIỆN FREE FIRE\n" + pkg);
+        } else {
+            gameStatus.setText(
+                "CHƯA PHÁT HIỆN FREE FIRE\nHãy bật ANGEL Game Monitor trong Trợ năng."
+            );
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshGameStatus();
     }
 
     private void checkTouchDevices() {
@@ -238,16 +252,14 @@ public class MainActivity extends Activity {
                         (sources & InputDevice.SOURCE_TOUCHSCREEN)
                         == InputDevice.SOURCE_TOUCHSCREEN;
 
-                    result.append(
-                        touchscreen ? "[TOUCHSCREEN] " : "[INPUT] "
-                    )
-                    .append(device.getName())
-                    .append("\nID: ").append(id)
-                    .append(" | Vendor: ").append(device.getVendorId())
-                    .append(" | Product: ").append(device.getProductId())
-                    .append("\nSources: 0x")
-                    .append(Integer.toHexString(sources))
-                    .append("\n\n");
+                    result.append(touchscreen ? "[TOUCHSCREEN] " : "[INPUT] ")
+                        .append(device.getName())
+                        .append("\nID: ").append(id)
+                        .append(" | Vendor: ").append(device.getVendorId())
+                        .append(" | Product: ").append(device.getProductId())
+                        .append("\nSources: 0x")
+                        .append(Integer.toHexString(sources))
+                        .append("\n\n");
                 }
             }
         } catch (Exception e) {
@@ -264,8 +276,7 @@ public class MainActivity extends Activity {
         }
 
         if (Shizuku.checkSelfPermission()
-            != PackageManager.PERMISSION_GRANTED) {
-
+                != PackageManager.PERMISSION_GRANTED) {
             touchResult.setText(
                 "ANGEL chưa được cấp quyền Shizuku. " +
                 "Hãy bấm KẾT NỐI SHIZUKU trước."
@@ -273,15 +284,10 @@ public class MainActivity extends Activity {
             return;
         }
 
-        touchResult.setText(
-            "Đang kết nối UserService qua Shizuku..."
-        );
+        touchResult.setText("Đang kết nối UserService qua Shizuku...");
 
         try {
-            Shizuku.bindUserService(
-                inputCheckArgs,
-                inputCheckConnection
-            );
+            Shizuku.bindUserService(inputCheckArgs, inputCheckConnection);
         } catch (Exception e) {
             touchResult.setText(
                 "Không khởi động được UserService: " + e.getMessage()
@@ -302,10 +308,7 @@ public class MainActivity extends Activity {
             }
 
             final String output = result;
-
-            runOnUiThread(() ->
-                touchResult.setText(output)
-            );
+            runOnUiThread(() -> touchResult.setText(output));
         }).start();
     }
 
@@ -318,30 +321,27 @@ public class MainActivity extends Activity {
 
         try {
             binderReady = Shizuku.pingBinder();
-
             shizukuGranted = binderReady &&
                 Shizuku.checkSelfPermission()
-                == PackageManager.PERMISSION_GRANTED;
-
+                    == PackageManager.PERMISSION_GRANTED;
         } catch (Exception e) {
             result.append("Lỗi kiểm tra Shizuku: ")
-                  .append(e.getMessage())
-                  .append("\n");
+                .append(e.getMessage()).append("\n");
         }
 
         result.append("Shizuku đang chạy: ")
-              .append(binderReady ? "CÓ" : "KHÔNG")
-              .append("\nQuyền Shizuku của ANGEL: ")
-              .append(shizukuGranted ? "ĐÃ CẤP" : "CHƯA CẤP")
-              .append("\n\n");
+            .append(binderReady ? "CÓ" : "KHÔNG")
+            .append("\nQuyền Shizuku của ANGEL: ")
+            .append(shizukuGranted ? "ĐÃ CẤP" : "CHƯA CẤP")
+            .append("\n\n");
 
         File inputDir = new File("/dev/input");
 
         result.append("/dev/input tồn tại: ")
-              .append(inputDir.exists() ? "CÓ" : "KHÔNG")
-              .append("\nTiến trình ANGEL đọc được thư mục: ")
-              .append(inputDir.canRead() ? "CÓ" : "KHÔNG")
-              .append("\n\n");
+            .append(inputDir.exists() ? "CÓ" : "KHÔNG")
+            .append("\nTiến trình ANGEL đọc được thư mục: ")
+            .append(inputDir.canRead() ? "CÓ" : "KHÔNG")
+            .append("\n\n");
 
         File[] nodes = inputDir.listFiles();
 
@@ -353,37 +353,32 @@ public class MainActivity extends Activity {
             for (File node : nodes) {
                 if (node.getName().startsWith("event")) {
                     result.append(node.getName())
-                          .append(" | đọc: ")
-                          .append(node.canRead() ? "CÓ" : "KHÔNG")
-                          .append(" | ghi: ")
-                          .append(node.canWrite() ? "CÓ" : "KHÔNG")
-                          .append("\n");
+                        .append(" | đọc: ")
+                        .append(node.canRead() ? "CÓ" : "KHÔNG")
+                        .append(" | ghi: ")
+                        .append(node.canWrite() ? "CÓ" : "KHÔNG")
+                        .append("\n");
                 }
             }
         }
 
         result.append(
             "\nLƯU Ý: Đây là quyền của tiến trình ứng dụng ANGEL, " +
-            "không phải quyền shell của Shizuku. Kết quả này không " +
-            "xác nhận khả năng đọc luồng chạm và không cho phép ANGEL " +
-            "điều khiển cảm ứng trong game."
+            "không phải quyền shell của Shizuku. Kết quả không xác nhận " +
+            "khả năng điều khiển cảm ứng trong game."
         );
 
         touchResult.setText(result.toString());
     }
 
     private SeekBar.OnSeekBarChangeListener sliderListener(
-        TextView label,
-        String name
-    ) {
-        return new SeekBar.OnSeekBarChangeListener() {
+            TextView label, String name) {
 
+        return new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(
-                SeekBar bar,
-                int value,
-                boolean fromUser
-            ) {
+                    SeekBar bar, int value, boolean fromUser) {
+
                 if ("X".equals(name) || "Y".equals(name)) {
                     label.setText(
                         name + ": " + (value / 100.0f) + "x"
@@ -438,8 +433,7 @@ public class MainActivity extends Activity {
             }
 
             if (Shizuku.checkSelfPermission()
-                == PackageManager.PERMISSION_GRANTED) {
-
+                    == PackageManager.PERMISSION_GRANTED) {
                 updateShizukuStatus(
                     "ĐÃ KẾT NỐI - ĐÃ CẤP QUYỀN"
                 );
@@ -449,7 +443,6 @@ public class MainActivity extends Activity {
                     "ĐANG CHỜ CẤP QUYỀN..."
                 );
             }
-
         } catch (Exception e) {
             updateShizukuStatus("LỖI: " + e.getMessage());
         }
@@ -482,13 +475,11 @@ public class MainActivity extends Activity {
         Button button = new Button(this);
         button.setText(value);
         button.setTextColor(Color.WHITE);
-
         button.setBackgroundTintList(
             android.content.res.ColorStateList.valueOf(
                 Color.rgb(170, 0, 0)
             )
         );
-
         layout.addView(button);
         return button;
     }
@@ -497,16 +488,10 @@ public class MainActivity extends Activity {
         return addSlider(0, max, progress);
     }
 
-    private SeekBar addSlider(
-        int min,
-        int max,
-        int progress
-    ) {
+    private SeekBar addSlider(int min, int max, int progress) {
         SeekBar bar = new SeekBar(this);
         bar.setMax(max);
-        bar.setProgress(
-            Math.max(min, Math.min(max, progress))
-        );
+        bar.setProgress(Math.max(min, Math.min(max, progress)));
         layout.addView(bar);
         return bar;
     }
@@ -517,44 +502,31 @@ public class MainActivity extends Activity {
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:" + getPackageName())
             );
-
             startActivity(intent);
             return;
         }
 
-        Intent service = new Intent(
-            this,
-            TouchZoneService.class
-        );
+        Intent service = new Intent(this, TouchZoneService.class);
 
         if (!overlayOn) {
             service.putExtra("zone", zone);
             startService(service);
             overlayOn = true;
 
-            Toast.makeText(
-                this,
-                "Đã bật ANGEL",
-                Toast.LENGTH_SHORT
-            ).show();
-
+            Toast.makeText(this, "Đã bật ANGEL",
+                Toast.LENGTH_SHORT).show();
         } else {
             stopService(service);
             overlayOn = false;
 
-            Toast.makeText(
-                this,
-                "Đã tắt ANGEL",
-                Toast.LENGTH_SHORT
-            ).show();
+            Toast.makeText(this, "Đã tắt ANGEL",
+                Toast.LENGTH_SHORT).show();
         }
     }
 
     @Override
     protected void onDestroy() {
-        Shizuku.removeRequestPermissionResultListener(
-            permissionListener
-        );
+        Shizuku.removeRequestPermissionResultListener(permissionListener);
 
         if (inputCheckBound) {
             try {
