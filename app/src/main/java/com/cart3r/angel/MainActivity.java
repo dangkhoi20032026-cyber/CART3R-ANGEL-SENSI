@@ -1,3 +1,4 @@
+
 package com.cart3r.angel;
 
 import android.app.Activity;
@@ -29,9 +30,10 @@ public class MainActivity extends Activity {
 
     private IInputCheckService inputCheckService;
     private boolean inputCheckBound = false;
+
     private final Shizuku.UserServiceArgs inputCheckArgs =
         new Shizuku.UserServiceArgs(
-            new ComponentName(BuildConfig.APPLICATION_ID, InputCheckUserService.class.getName())
+            new ComponentName("com.cart3r.angel", InputCheckUserService.class.getName())
         ).daemon(false).processNameSuffix("inputcheck").tag("angel-input-check").version(1);
 
     private final ServiceConnection inputCheckConnection = new ServiceConnection() {
@@ -116,6 +118,7 @@ public class MainActivity extends Activity {
         layout.addView(touchResult);
 
         addText("TOUCH ZONE");
+
         Button full = addButton("TOÀN MÀN HÌNH");
         full.setOnClickListener(v -> {
             zone = 0;
@@ -178,6 +181,7 @@ public class MainActivity extends Activity {
 
         try {
             int[] ids = InputDevice.getDeviceIds();
+
             if (ids == null || ids.length == 0) {
                 result.append("Android không trả về thiết bị input nào.");
             } else {
@@ -212,11 +216,14 @@ public class MainActivity extends Activity {
             touchResult.setText("Shizuku chưa chạy.");
             return;
         }
+
         if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
             touchResult.setText("ANGEL chưa được cấp quyền Shizuku. Hãy bấm KẾT NỐI SHIZUKU trước.");
             return;
         }
+
         touchResult.setText("Đang kết nối UserService qua Shizuku...");
+
         try {
             Shizuku.bindUserService(inputCheckArgs, inputCheckConnection);
         } catch (Exception e) {
@@ -227,6 +234,7 @@ public class MainActivity extends Activity {
     private void runInputCheckRemote() {
         new Thread(() -> {
             String result;
+
             try {
                 result = inputCheckService == null
                     ? "UserService chưa kết nối."
@@ -234,6 +242,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 result = "Lỗi kiểm tra qua Shizuku: " + e.getMessage();
             }
+
             final String output = result;
             runOnUiThread(() -> touchResult.setText(output));
         }).start();
@@ -261,6 +270,7 @@ public class MainActivity extends Activity {
               .append("\n\n");
 
         File inputDir = new File("/dev/input");
+
         result.append("/dev/input tồn tại: ")
               .append(inputDir.exists() ? "CÓ" : "KHÔNG")
               .append("\nTiến trình ANGEL đọc được thư mục: ")
@@ -268,6 +278,7 @@ public class MainActivity extends Activity {
               .append("\n\n");
 
         File[] nodes = inputDir.listFiles();
+
         if (nodes == null || nodes.length == 0) {
             result.append("ANGEL không liệt kê được các nút /dev/input.\n");
         } else {
@@ -284,12 +295,14 @@ public class MainActivity extends Activity {
         }
 
         result.append("\nLƯU Ý: Đây là quyền của tiến trình ứng dụng ANGEL, không phải quyền shell của Shizuku. Kết quả này không xác nhận khả năng đọc luồng chạm và không cho phép ANGEL điều khiển cảm ứng trong game.");
+
         touchResult.setText(result.toString());
     }
 
     private SeekBar.OnSeekBarChangeListener sliderListener(TextView label, String name) {
         return new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+            @Override
+            public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
                 if ("X".equals(name) || "Y".equals(name)) {
                     label.setText(name + ": " + (value / 100.0f) + "x");
                 } else if ("SWIPE".equals(name)) {
@@ -298,8 +311,12 @@ public class MainActivity extends Activity {
                     label.setText("ACCEL: " + (value / 10.0f) + "x");
                 }
             }
-            @Override public void onStartTrackingTouch(SeekBar bar) { }
-            @Override public void onStopTrackingTouch(SeekBar bar) { }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) { }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) { }
         };
     }
 
@@ -316,10 +333,12 @@ public class MainActivity extends Activity {
                 updateShizukuStatus("SHIZUKU CHƯA CHẠY");
                 return;
             }
+
             if (Shizuku.isPreV11()) {
                 updateShizukuStatus("PHIÊN BẢN SHIZUKU KHÔNG HỖ TRỢ");
                 return;
             }
+
             if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
                 updateShizukuStatus("ĐÃ KẾT NỐI - ĐÃ CẤP QUYỀN");
             } else {
@@ -332,7 +351,9 @@ public class MainActivity extends Activity {
     }
 
     private void updateShizukuStatus(String value) {
-        if (shizukuStatus != null) shizukuStatus.setText(value);
+        if (shizukuStatus != null) {
+            shizukuStatus.setText(value);
+        }
     }
 
     private void addText(String value) {
@@ -386,6 +407,7 @@ public class MainActivity extends Activity {
         }
 
         Intent service = new Intent(this, TouchZoneService.class);
+
         if (!overlayOn) {
             service.putExtra("zone", zone);
             startService(service);
@@ -401,14 +423,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         Shizuku.removeRequestPermissionResultListener(permissionListener);
+
         if (inputCheckBound) {
             try {
                 Shizuku.unbindUserService(inputCheckArgs, inputCheckConnection, true);
             } catch (Exception ignored) {
             }
+
             inputCheckBound = false;
             inputCheckService = null;
         }
+
         super.onDestroy();
     }
 }
