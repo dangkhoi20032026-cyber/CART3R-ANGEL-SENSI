@@ -11,6 +11,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
@@ -23,26 +24,37 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public class MainActivity extends Activity {
 
     private static final String PREFS = "angel_motion";
-
-    private static final String OWNER_KEY = "CART3R_ANGEL_OWNER";
-    private static final String USER_KEY = "CART3R_ANGEL_USER";
-
-    // ANDROID ID MAY OWNER
-    private static final String OWNER_DEVICE_ID =
-            "394142cdad1ae868";
+    private static final String AUTH_PREFS = "angel_auth";
+    private static final String TOKEN = "session_token";
+    private static final String KEY_EXPIRY = "key_expires_at";
 
     private SharedPreferences prefs;
+    private SharedPreferences authPrefs;
+
     private LinearLayout root;
     private TextView monitorStatus;
     private TextView shizukuStatus;
     private TextView accelerationValue;
     private TextView swipeValue;
+    private TextView accountStatus;
     private SeekBar accelerationBar;
     private SeekBar swipeBar;
     private EditText passwordInput;
+
+    private final ExecutorService executor =
+            Executors.newSingleThreadExecutor();
+
+    private final Handler handler = new Handler();
+
+    private boolean checking = false;
 
     private final int bg = Color.rgb(15, 16, 19);
     private final int panel = Color.rgb(27, 29, 34);
@@ -50,11 +62,36 @@ public class MainActivity extends Activity {
     private final int white = Color.rgb(238, 238, 240);
     private final int gray = Color.rgb(155, 158, 165);
 
+    private final Runnable countdownTask = new Runnable() {
+        @Override
+        public void run() {
+            if (!hasSession()) return;
+
+            long expiry = authPrefs.getLong(KEY_EXPIRY, 0);
+            long remaining = expiry - System.currentTimeMillis();
+
+            if (remaining <= 0) {
+                logoutLocal("KEY ĐÃ HẾT HẠN");
+                return;
+            }
+
+            if (accountStatus != null) {
+                accountStatus.setText(
+                        "TÀI KHOẢN USER\nThời gian còn lại: "
+                                + formatTime(remaining)
+                );
+            }
+
+            handler.postDelayed(this, 1000);
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        authPrefs = getSharedPreferences(AUTH_PREFS, MODE_PRIVATE);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -67,44 +104,23 @@ public class MainActivity extends Activity {
         scroll.addView(root);
         setContentView(scroll);
 
-        showLogin();
-    }
-
-    // ===== ANDROID ID =====
-
-    private String getAngelAndroidId() {
-        String id = Settings.Secure.getString(
-                getContentResolver(),
-                Settings.Secure.ANDROID_ID
-        );
-
-        return id == null ? "KHONG_DOC_DUOC" : id;
-    }
-
-    private boolean isOwnerDevice() {
-        String currentId = getAngelAndroidId();
-
-        return currentId.equalsIgnoreCase(OWNER_DEVICE_ID);
-    }
-
-    // ===== KEY CHECK =====
-
-    private boolean checkAngelKey(String key) {
-        if (key == null) return false;
-
-        key = key.trim();
-
-        if (isOwnerDevice()) {
-            return OWNER_KEY.equals(key)
-                    || USER_KEY.equals(key);
+        if (hasSession()) {
+            verifySession();
+        } else {
+            showLogin();
         }
-
-        return USER_KEY.equals(key);
     }
 
-    // ===== LOGIN SCREEN =====
+    private boolean hasSession() {
+        return !authPrefs.getString(TOKEN, "").isEmpty();
+    }
+
+    private String getToken() {
+        return authPrefs.getString(TOKEN, "");
+    }
 
     private void showLogin() {
+        handler.removeCallbacks(countdownTask);
         root.removeAllViews();
 
         TextView brand = new TextView(this);
@@ -122,19 +138,19 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("SECURE ACCESS");
+        subtitle.setText("SECURE CLOUD KEY ACCESS");
         subtitle.setTextColor(gray);
         subtitle.setTextSize(11);
         subtitle.setPadding(0, dp(4), 0, dp(25));
         root.addView(subtitle);
 
-        addSection("NHẬP KEY");
+        addSection("NHẬP USER KEY");
 
         passwordInput = new EditText(this);
         passwordInput.setSingleLine(true);
         passwordInput.setTextColor(white);
         passwordInput.setHintTextColor(gray);
-        passwordInput.setHint("Nhập key CART3R ANGEL");
+        passwordInput.setHint("CART3R_...");
         passwordInput.setTextSize(14);
         passwordInput.setInputType(
                 InputType.TYPE_CLASS_TEXT
@@ -148,67 +164,172 @@ public class MainActivity extends Activity {
 
         addButton("ĐĂNG NHẬP", v -> login());
 
-        addSection("THÔNG TIN THIẾT BỊ");
-
-        TextView deviceInfo = new TextView(this);
-        deviceInfo.setText(
-                "ANDROID ID:\n" + getAngelAndroidId()
+        TextView info = new TextView(this);
+        info.setText(
+                "Đăng nhập cần kết nối Internet.\n"
+                + "USER KEY được xác thực trực tiếp với máy chủ CART3R."
         );
-        deviceInfo.setTextColor(white);
-        deviceInfo.setTextSize(12);
-        deviceInfo.setPadding(dp(14), dp(14), dp(14), dp(14));
-        deviceInfo.setBackground(background(panel, 10));
-        root.addView(deviceInfo);
-
-        addButton("SAO CHÉP ANDROID ID", v -> {
-            String id = getAngelAndroidId();
-
-            ClipboardManager clipboard =
-                    (ClipboardManager) getSystemService(
-                            Context.CLIPBOARD_SERVICE
-                    );
-
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(
-                        ClipData.newPlainText("Android ID", id)
-                );
-
-                Toast.makeText(
-                        this,
-                        "Đã sao chép Android ID",
-                        Toast.LENGTH_SHORT
-                ).show();
-            }
-        });
+        info.setTextColor(gray);
+        info.setTextSize(12);
+        info.setPadding(0, dp(18), 0, 0);
+        root.addView(info);
     }
 
     private void login() {
         String key = passwordInput.getText().toString().trim();
 
-        if (checkAngelKey(key)) {
+        if (!key.startsWith("CART3R_") || key.length() < 15) {
             Toast.makeText(
                     this,
-                    isOwnerDevice()
-                            ? "ĐĂNG NHẬP OWNER THÀNH CÔNG"
-                            : "ĐĂNG NHẬP USER THÀNH CÔNG",
-                    Toast.LENGTH_SHORT
-            ).show();
-
-            buildUI();
-        } else {
-            Toast.makeText(
-                    this,
-                    OWNER_KEY.equals(key)
-                            ? "OWNER KEY CHỈ DÀNH CHO MÁY CHỦ"
-                            : "KEY KHÔNG HỢP LỆ",
+                    "USER KEY không đúng định dạng",
                     Toast.LENGTH_LONG
             ).show();
+            return;
+        }
+
+        setLoginEnabled(false);
+
+        executor.execute(() -> {
+            try {
+                JSONObject result = AngelApi.login(key);
+
+                String token = result.getString("token");
+                String role = result.optString("role", "USER");
+                long expiry = result.optLong("key_expires_at", 0);
+
+                if (!result.optBoolean("success", false)
+                        || !"USER".equals(role)
+                        || token.isEmpty()
+                        || expiry <= 0) {
+                    throw new Exception("Phản hồi đăng nhập không hợp lệ");
+                }
+
+                authPrefs.edit()
+                        .putString(TOKEN, token)
+                        .putLong(KEY_EXPIRY, expiry)
+                        .apply();
+
+                runOnUiThread(() -> {
+                    Toast.makeText(
+                            this,
+                            "ĐĂNG NHẬP USER THÀNH CÔNG",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                    buildUI();
+                });
+
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    setLoginEnabled(true);
+                    Toast.makeText(
+                            this,
+                            "Đăng nhập thất bại: " + e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+                });
+            }
+        });
+    }
+
+    private void setLoginEnabled(boolean enabled) {
+        if (passwordInput != null) {
+            passwordInput.setEnabled(enabled);
         }
     }
 
-    // ===== MAIN SCREEN =====
+    private void verifySession() {
+        if (checking) return;
+        checking = true;
+
+        executor.execute(() -> {
+            try {
+                JSONObject result = AngelApi.check(getToken());
+
+                boolean valid = result.optBoolean("valid", false);
+                long expiry = result.optLong("key_expires_at", 0);
+
+                runOnUiThread(() -> {
+                    checking = false;
+
+                    if (!valid || expiry <= 0) {
+                        logoutLocal("KEY KHÔNG CÒN HỢP LỆ");
+                        return;
+                    }
+
+                    authPrefs.edit()
+                            .putLong(KEY_EXPIRY, expiry)
+                            .apply();
+
+                    buildUI();
+                });
+
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    checking = false;
+                    showConnectionError(e.getMessage());
+                });
+            }
+        });
+    }
+
+    private void showConnectionError(String message) {
+        root.removeAllViews();
+
+        TextView title = new TextView(this);
+        title.setText("KHÔNG THỂ XÁC THỰC");
+        title.setTextColor(red);
+        title.setTextSize(22);
+        title.setTypeface(null, Typeface.BOLD);
+        root.addView(title);
+
+        TextView detail = new TextView(this);
+        detail.setText(
+                "Không thể kết nối hoặc xác thực máy chủ.\n"
+                + "Lỗi: " + message
+                + "\n\nHãy kiểm tra Internet rồi thử lại."
+        );
+        detail.setTextColor(white);
+        detail.setTextSize(13);
+        detail.setPadding(0, dp(15), 0, dp(15));
+        root.addView(detail);
+
+        addButton("THỬ KẾT NỐI LẠI", v -> verifySession());
+
+        addButton("ĐĂNG NHẬP BẰNG KEY", v -> {
+            authPrefs.edit().clear().apply();
+            showLogin();
+        });
+    }
+
+    private void logoutLocal(String message) {
+        handler.removeCallbacks(countdownTask);
+
+        authPrefs.edit().clear().apply();
+
+        Toast.makeText(
+                this,
+                message,
+                Toast.LENGTH_LONG
+        ).show();
+
+        showLogin();
+    }
+
+    private String formatTime(long millis) {
+        long seconds = millis / 1000;
+        long hours = seconds / 3600;
+        long minutes = (seconds % 3600) / 60;
+        long secs = seconds % 60;
+
+        return String.format(
+                java.util.Locale.US,
+                "%02d:%02d:%02d",
+                hours, minutes, secs
+        );
+    }
 
     private void buildUI() {
+        handler.removeCallbacks(countdownTask);
         root.removeAllViews();
 
         TextView brand = new TextView(this);
@@ -226,11 +347,26 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView version = new TextView(this);
-        version.setText("CONTROL CENTER / VERSION 2.0");
+        version.setText("CONTROL CENTER / CLOUD AUTH");
         version.setTextColor(gray);
         version.setTextSize(10);
         version.setPadding(0, dp(4), 0, dp(18));
         root.addView(version);
+
+        addSection("TÀI KHOẢN");
+
+        accountStatus = addValueText();
+        long expiry = authPrefs.getLong(KEY_EXPIRY, 0);
+        long remaining = expiry - System.currentTimeMillis();
+
+        accountStatus.setText(
+                "TÀI KHOẢN USER\nThời gian còn lại: "
+                        + formatTime(Math.max(0, remaining))
+        );
+
+        handler.post(countdownTask);
+
+        addButton("KIỂM TRA TÀI KHOẢN", v -> verifySession());
 
         addSection("QUẢN LÝ CẤU HÌNH");
         addButton("LƯU CẤU HÌNH", v -> saveConfig());
@@ -252,7 +388,6 @@ public class MainActivity extends Activity {
                     prefs.edit()
                             .putInt("acceleration", value)
                             .apply();
-
                     accelerationValue.setText("Giá trị: " + value);
                 }
         );
@@ -272,7 +407,6 @@ public class MainActivity extends Activity {
                     prefs.edit()
                             .putInt("swipe_speed", value)
                             .apply();
-
                     swipeValue.setText("Giá trị: " + value);
                 }
         );
@@ -300,9 +434,8 @@ public class MainActivity extends Activity {
 
                     Toast.makeText(
                             this,
-                            next
-                                    ? "Đã lưu tùy chọn khởi động"
-                                    : "Đã tắt tùy chọn",
+                            next ? "Đã lưu tùy chọn khởi động"
+                                 : "Đã tắt tùy chọn",
                             Toast.LENGTH_SHORT
                     ).show();
 
@@ -337,19 +470,17 @@ public class MainActivity extends Activity {
             startActivity(intent);
         });
 
-        addSection("TÀI KHOẢN");
-        addButton("ĐĂNG XUẤT", v -> showLogin());
+        addButton("ĐĂNG XUẤT", v -> logout());
 
         addSection("THÔNG TIN ỨNG DỤNG");
 
         TextView info = new TextView(this);
         info.setText(
                 "CART3R ANGEL SENSI\n"
-                        + "Version: 2.0\n"
-                        + "Package: com.cart3r.angel\n\n"
-                        + "Acceleration và Swipe Speed hiện được lưu "
-                        + "trong cấu hình ANGEL. Chúng chưa trực tiếp thay đổi "
-                        + "luồng cảm ứng hoặc độ nhạy trong Free Fire."
+                + "Package: com.cart3r.angel\n\n"
+                + "Cấu hình Acceleration và Swipe Speed "
+                + "được lưu trong ứng dụng; không trực tiếp "
+                + "thay đổi luồng cảm ứng của Free Fire."
         );
         info.setTextColor(gray);
         info.setTextSize(12);
@@ -358,7 +489,21 @@ public class MainActivity extends Activity {
         root.addView(info);
     }
 
-    // ===== UI HELPERS =====
+    private void logout() {
+        String token = getToken();
+
+        authPrefs.edit().clear().apply();
+        handler.removeCallbacks(countdownTask);
+        showLogin();
+
+        executor.execute(() -> {
+            try {
+                AngelApi.logout(token);
+            } catch (Exception ignored) {
+                // Phiên cục bộ đã được xóa.
+            }
+        });
+    }
 
     private void addSection(String name) {
         TextView text = new TextView(this);
@@ -419,16 +564,11 @@ public class MainActivity extends Activity {
 
         bar.setOnSeekBarChangeListener(
                 new SeekBar.OnSeekBarChangeListener() {
-
             @Override
             public void onProgressChanged(
-                    SeekBar seekBar,
-                    int value,
-                    boolean fromUser
+                    SeekBar seekBar, int value, boolean fromUser
             ) {
-                if (fromUser) {
-                    callback.accept(value);
-                }
+                if (fromUser) callback.accept(value);
             }
 
             @Override
@@ -441,12 +581,8 @@ public class MainActivity extends Activity {
         return bar;
     }
 
-    // ===== CONFIGURATION =====
-
     private void selectZone(String zone) {
-        prefs.edit()
-                .putString("touch_zone", zone)
-                .apply();
+        prefs.edit().putString("touch_zone", zone).apply();
 
         String name = zone.equals("full")
                 ? "Toàn màn hình"
@@ -455,61 +591,41 @@ public class MainActivity extends Activity {
                 : "Nửa trái màn hình";
 
         Toast.makeText(
-                this,
-                "Đã chọn: " + name,
-                Toast.LENGTH_SHORT
+                this, "Đã chọn: " + name, Toast.LENGTH_SHORT
         ).show();
     }
 
     private void saveConfig() {
         prefs.edit()
-                .putInt(
-                        "saved_acceleration",
-                        prefs.getInt("acceleration", 20)
-                )
-                .putInt(
-                        "saved_swipe_speed",
-                        prefs.getInt("swipe_speed", 50)
-                )
-                .putString(
-                        "saved_touch_zone",
-                        prefs.getString("touch_zone", "full")
-                )
+                .putInt("saved_acceleration",
+                        prefs.getInt("acceleration", 20))
+                .putInt("saved_swipe_speed",
+                        prefs.getInt("swipe_speed", 50))
+                .putString("saved_touch_zone",
+                        prefs.getString("touch_zone", "full"))
                 .apply();
 
         Toast.makeText(
-                this,
-                "Đã lưu cấu hình",
-                Toast.LENGTH_SHORT
+                this, "Đã lưu cấu hình", Toast.LENGTH_SHORT
         ).show();
     }
 
     private void loadConfig() {
         prefs.edit()
-                .putInt(
-                        "acceleration",
-                        prefs.getInt("saved_acceleration", 20)
-                )
-                .putInt(
-                        "swipe_speed",
-                        prefs.getInt("saved_swipe_speed", 50)
-                )
-                .putString(
-                        "touch_zone",
-                        prefs.getString("saved_touch_zone", "full")
-                )
+                .putInt("acceleration",
+                        prefs.getInt("saved_acceleration", 20))
+                .putInt("swipe_speed",
+                        prefs.getInt("saved_swipe_speed", 50))
+                .putString("touch_zone",
+                        prefs.getString("saved_touch_zone", "full"))
                 .apply();
 
         buildUI();
 
         Toast.makeText(
-                this,
-                "Đã tải cấu hình",
-                Toast.LENGTH_SHORT
+                this, "Đã tải cấu hình", Toast.LENGTH_SHORT
         ).show();
     }
-
-    // ===== SHIZUKU =====
 
     private void checkShizuku() {
         if (shizukuStatus == null) return;
@@ -524,8 +640,8 @@ public class MainActivity extends Activity {
 
             shizukuStatus.setText(
                     available
-                            ? "Shizuku: ĐÃ KẾT NỐI"
-                            : "Shizuku: CHƯA KẾT NỐI"
+                    ? "Shizuku: ĐÃ KẾT NỐI"
+                    : "Shizuku: CHƯA KẾT NỐI"
             );
 
         } catch (Exception e) {
@@ -534,8 +650,6 @@ public class MainActivity extends Activity {
             );
         }
     }
-
-    // ===== FREE FIRE MONITOR =====
 
     private void refreshGameStatus() {
         if (monitorStatus == null) return;
@@ -548,17 +662,14 @@ public class MainActivity extends Activity {
 
         monitorStatus.setText(
                 active
-                        ? "ĐÃ PHÁT HIỆN FREE FIRE\n" + pkg
-                        : "CHƯA PHÁT HIỆN FREE FIRE\n"
-                        + "Kiểm tra dịch vụ ANGEL Game Monitor."
+                ? "ĐÃ PHÁT HIỆN FREE FIRE\n" + pkg
+                : "CHƯA PHÁT HIỆN FREE FIRE\n"
+                  + "Kiểm tra dịch vụ ANGEL Game Monitor."
         );
     }
 
-    // ===== DRAWABLE =====
-
     private GradientDrawable background(
-            int color,
-            int radius
+            int color, int radius
     ) {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
@@ -578,8 +689,18 @@ public class MainActivity extends Activity {
         super.onResume();
 
         if (prefs != null) {
-            checkShizuku();
-            refreshGameStatus();
+            if (hasSession()) {
+                verifySession();
+            } else {
+                checkShizuku();
+                refreshGameStatus();
+            }
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacks(countdownTask);
+        super.onDestroy();
     }
 }
