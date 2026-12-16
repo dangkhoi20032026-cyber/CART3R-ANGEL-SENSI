@@ -1,4 +1,3 @@
-
 package com.cart3r.angel;
 
 import android.app.Activity;
@@ -10,6 +9,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.provider.Settings;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -19,7 +19,6 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.text.InputType;
 
 import org.json.JSONObject;
 
@@ -34,19 +33,13 @@ public class MainActivity extends Activity {
     private static final String TOKEN = "session_token";
     private static final String KEY_EXPIRY = "key_expires_at";
 
-    private SharedPreferences prefs;
-    private SharedPreferences authPrefs;
-
-    private LinearLayout root;
-    private LinearLayout page;
-    private LinearLayout navigation;
-
+    private SharedPreferences prefs, authPrefs;
+    private LinearLayout root, page, navigation;
     private TextView accountStatus;
     private EditText passwordInput;
 
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor();
-
     private final Handler handler = new Handler();
 
     private boolean checking = false;
@@ -56,7 +49,7 @@ public class MainActivity extends Activity {
     private final int PANEL = Color.rgb(27, 29, 36);
     private final int RED = Color.rgb(230, 48, 65);
     private final int WHITE = Color.rgb(245, 245, 248);
-    private final int GRAY = Color.rgb(155, 158, 168);
+    private final int GRAY = Color.rgb(175, 178, 188);
 
     private final Runnable countdownTask = new Runnable() {
         @Override
@@ -94,6 +87,7 @@ public class MainActivity extends Activity {
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18), dp(22), dp(18), dp(22));
         root.setBackgroundColor(BG);
 
         scroll.addView(root);
@@ -121,9 +115,9 @@ public class MainActivity extends Activity {
         root.removeAllViews();
         root.setPadding(dp(22), dp(45), dp(22), dp(30));
 
-        addText(root, "C A R T 3 R", 14, RED, true);
-        addText(root, "ANGEL SENSI", 32, WHITE, true);
-        addText(root, "SECURE CONTROL CENTER", 11, GRAY, false);
+        addText(root, "C A R T 3 R", 16, RED, true);
+        addText(root, "ANGEL SENSI", 36, WHITE, true);
+        addText(root, "SECURE CONTROL CENTER", 14, GRAY, false);
 
         addSpace(root, 35);
         addSection(root, "ĐĂNG NHẬP HỆ THỐNG");
@@ -133,20 +127,19 @@ public class MainActivity extends Activity {
         passwordInput.setTextColor(WHITE);
         passwordInput.setHintTextColor(GRAY);
         passwordInput.setHint("Nhập CART3R USER KEY");
-        passwordInput.setTextSize(14);
+        passwordInput.setTextSize(17);
+        passwordInput.setPadding(dp(16), 0, dp(16), 0);
         passwordInput.setInputType(
-                InputType.TYPE_CLASS_TEXT
-                        | InputType.TYPE_TEXT_VARIATION_PASSWORD
+                InputType.TYPE_CLASS_TEXT |
+                InputType.TYPE_TEXT_VARIATION_PASSWORD
         );
-        passwordInput.setPadding(dp(15), 0, dp(15), 0);
-        passwordInput.setBackground(shape(PANEL, 12));
+        passwordInput.setBackground(shape(PANEL, 13));
 
-        root.addView(passwordInput, params(-1, 55));
+        root.addView(passwordInput, params(-1, dp(65)));
 
-        addSpace(root, 12);
+        addSpace(root, 14);
 
         addButton(root, "ĐĂNG NHẬP USER", RED, v -> login());
-
         addButton(root, "MỞ KHU VỰC OWNER", PANEL, v ->
                 startActivity(new Intent(this, OwnerActivity.class))
         );
@@ -156,7 +149,7 @@ public class MainActivity extends Activity {
         addText(
                 root,
                 "USER KEY được xác thực trực tiếp với máy chủ CART3R.",
-                12, GRAY, false
+                14, GRAY, false
         );
     }
 
@@ -247,14 +240,14 @@ public class MainActivity extends Activity {
         root.removeAllViews();
         root.setPadding(dp(22), dp(40), dp(22), dp(30));
 
-        addText(root, "KHÔNG THỂ XÁC THỰC", 22, RED, true);
+        addText(root, "KHÔNG THỂ XÁC THỰC", 27, RED, true);
         addSpace(root, 12);
 
         addText(
                 root,
                 "Kiểm tra kết nối Internet rồi thử lại.\n"
                         + "Chi tiết: " + message,
-                13, WHITE, false
+                16, WHITE, false
         );
 
         addSpace(root, 15);
@@ -310,26 +303,24 @@ public class MainActivity extends Activity {
         root.removeAllViews();
         root.setPadding(dp(16), dp(20), dp(16), dp(20));
 
-        // Header
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(dp(16), dp(15), dp(16), dp(15));
-        header.setBackground(shape(PANEL, 15));
+        header.setPadding(dp(18), dp(18), dp(18), dp(18));
+        header.setBackground(shape(PANEL, 16));
 
-        addText(header, "C A R T 3 R", 12, RED, true);
-        addText(header, "ANGEL SENSI", 27, WHITE, true);
-        addText(header, "CONTROL CENTER  •  V1.0", 10, GRAY, false);
+        addText(header, "C A R T 3 R", 15, RED, true);
+        addText(header, "ANGEL SENSI", 32, WHITE, true);
+        addText(header, "CONTROL CENTER  •  V1.0", 13, GRAY, false);
 
         root.addView(header, params(-1, -2));
 
-        addSpace(root, 12);
+        addSpace(root, 14);
 
-        // Account status
         accountStatus = new TextView(this);
         accountStatus.setTextColor(WHITE);
-        accountStatus.setTextSize(12);
-        accountStatus.setPadding(dp(14), dp(12), dp(14), dp(12));
-        accountStatus.setBackground(shape(PANEL, 12));
+        accountStatus.setTextSize(14);
+        accountStatus.setPadding(dp(16), dp(16), dp(16), dp(16));
+        accountStatus.setBackground(shape(PANEL, 13));
 
         root.addView(accountStatus, params(-1, -2));
 
@@ -346,16 +337,14 @@ public class MainActivity extends Activity {
 
         addSpace(root, 15);
 
-        // Content page
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         root.addView(page, params(-1, -2));
 
-        // Bottom navigation
         navigation = new LinearLayout(this);
         navigation.setOrientation(LinearLayout.HORIZONTAL);
         navigation.setGravity(Gravity.CENTER);
-        navigation.setPadding(0, dp(8), 0, dp(8));
+        navigation.setPadding(dp(3), dp(7), dp(3), dp(7));
         navigation.setBackground(shape(PANEL, 14));
 
         LinearLayout.LayoutParams navParams = params(-1, -2);
@@ -382,13 +371,12 @@ public class MainActivity extends Activity {
 
             TextView item = new TextView(this);
             item.setText(names[i]);
-            item.setTextSize(9);
+            item.setTextSize(11);
             item.setGravity(Gravity.CENTER);
             item.setTypeface(null, Typeface.BOLD);
-            item.setTextColor(
-                    currentTab == i ? RED : GRAY
-            );
-            item.setPadding(dp(4), dp(12), dp(4), dp(12));
+            item.setMaxLines(2);
+            item.setTextColor(currentTab == i ? RED : GRAY);
+            item.setPadding(dp(3), dp(13), dp(3), dp(13));
 
             navigation.addView(
                     item,
@@ -409,23 +397,14 @@ public class MainActivity extends Activity {
     private void showHome() {
         addSection(page, "SYSTEM STATUS");
 
-        addInfoCard(
-                page,
-                "ANGEL SENSI",
-                "Ứng dụng đang hoạt động"
-        );
+        addInfoCard(page, "ANGEL SENSI",
+                "Ứng dụng đang hoạt động");
 
-        addInfoCard(
-                page,
-                "USER SESSION",
-                "Phiên đăng nhập được xác thực qua máy chủ"
-        );
+        addInfoCard(page, "USER SESSION",
+                "Phiên đăng nhập được xác thực qua máy chủ");
 
-        addInfoCard(
-                page,
-                "FREE FIRE MONITOR",
-                "Trạng thái theo dõi cục bộ, không can thiệp game"
-        );
+        addInfoCard(page, "FREE FIRE MONITOR",
+                "Trạng thái theo dõi cục bộ, không can thiệp game");
 
         addSpace(page, 8);
 
@@ -443,43 +422,19 @@ public class MainActivity extends Activity {
     private void showConfig() {
         addSection(page, "SENSITIVITY CONFIG");
 
-        addText(
-                page,
+        addText(page,
                 "Hai giá trị X/Y là thông số cấu hình được lưu trong ứng dụng.",
-                11, GRAY, false
-        );
+                13, GRAY, false);
 
         addSpace(page, 8);
 
-        addSlider(
-                page,
-                "SENSI X",
-                "sensi_x",
-                50
-        );
-
-        addSlider(
-                page,
-                "SENSI Y",
-                "sensi_y",
-                50
-        );
+        addSlider(page, "SENSI X", "sensi_x", 50);
+        addSlider(page, "SENSI Y", "sensi_y", 50);
 
         addSection(page, "MOVEMENT CONFIG");
 
-        addSlider(
-                page,
-                "ACCELERATION",
-                "acceleration",
-                20
-        );
-
-        addSlider(
-                page,
-                "SWIPE SPEED",
-                "swipe_speed",
-                50
-        );
+        addSlider(page, "ACCELERATION", "acceleration", 20);
+        addSlider(page, "SWIPE SPEED", "swipe_speed", 50);
 
         addSection(page, "TOUCH ZONE");
 
@@ -495,12 +450,10 @@ public class MainActivity extends Activity {
         addButton(page, "TẢI CẤU HÌNH ĐÃ LƯU", PANEL,
                 v -> loadConfig());
 
-        addText(
-                page,
-                "Lưu ý: các thanh chỉnh sửa chỉ lưu giá trị trong ứng dụng; "
+        addText(page,
+                "Các giá trị chỉ được lưu trong ứng dụng, "
                         + "không tự thay đổi độ nhạy hoặc luồng cảm ứng của Free Fire.",
-                10, GRAY, false
-        );
+                12, GRAY, false);
     }
 
     private void addSlider(
@@ -511,21 +464,20 @@ public class MainActivity extends Activity {
     ) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(14), dp(12), dp(14), dp(12));
-        card.setBackground(shape(PANEL, 12));
+        card.setPadding(dp(16), dp(15), dp(16), dp(15));
+        card.setBackground(shape(PANEL, 13));
 
         LinearLayout.LayoutParams cardParams = params(-1, -2);
-        cardParams.bottomMargin = dp(9);
+        cardParams.bottomMargin = dp(11);
         parent.addView(card, cardParams);
 
         TextView label = new TextView(this);
         label.setTextColor(WHITE);
-        label.setTextSize(12);
+        label.setTextSize(16);
         label.setTypeface(null, Typeface.BOLD);
 
         int initial = prefs.getInt(key, defaultValue);
         label.setText(title + "     " + initial);
-
         card.addView(label);
 
         SeekBar seek = new SeekBar(this);
@@ -583,26 +535,14 @@ public class MainActivity extends Activity {
 
     private void saveConfig() {
         prefs.edit()
-                .putInt(
-                        "saved_sensi_x",
-                        prefs.getInt("sensi_x", 50)
-                )
-                .putInt(
-                        "saved_sensi_y",
-                        prefs.getInt("sensi_y", 50)
-                )
-                .putInt(
-                        "saved_acceleration",
-                        prefs.getInt("acceleration", 20)
-                )
-                .putInt(
-                        "saved_swipe_speed",
-                        prefs.getInt("swipe_speed", 50)
-                )
-                .putString(
-                        "saved_touch_zone",
-                        prefs.getString("touch_zone", "full")
-                )
+                .putInt("saved_sensi_x", prefs.getInt("sensi_x", 50))
+                .putInt("saved_sensi_y", prefs.getInt("sensi_y", 50))
+                .putInt("saved_acceleration",
+                        prefs.getInt("acceleration", 20))
+                .putInt("saved_swipe_speed",
+                        prefs.getInt("swipe_speed", 50))
+                .putString("saved_touch_zone",
+                        prefs.getString("touch_zone", "full"))
                 .apply();
 
         toast("ĐÃ LƯU CẤU HÌNH");
@@ -610,26 +550,16 @@ public class MainActivity extends Activity {
 
     private void loadConfig() {
         prefs.edit()
-                .putInt(
-                        "sensi_x",
-                        prefs.getInt("saved_sensi_x", 50)
-                )
-                .putInt(
-                        "sensi_y",
-                        prefs.getInt("saved_sensi_y", 50)
-                )
-                .putInt(
-                        "acceleration",
-                        prefs.getInt("saved_acceleration", 20)
-                )
-                .putInt(
-                        "swipe_speed",
-                        prefs.getInt("saved_swipe_speed", 50)
-                )
-                .putString(
-                        "touch_zone",
-                        prefs.getString("saved_touch_zone", "full")
-                )
+                .putInt("sensi_x",
+                        prefs.getInt("saved_sensi_x", 50))
+                .putInt("sensi_y",
+                        prefs.getInt("saved_sensi_y", 50))
+                .putInt("acceleration",
+                        prefs.getInt("saved_acceleration", 20))
+                .putInt("swipe_speed",
+                        prefs.getInt("saved_swipe_speed", 50))
+                .putString("touch_zone",
+                        prefs.getString("saved_touch_zone", "full"))
                 .apply();
 
         toast("ĐÃ TẢI CẤU HÌNH");
@@ -641,29 +571,17 @@ public class MainActivity extends Activity {
     private void showInfo() {
         addSection(page, "ABOUT CART3R");
 
-        addInfoCard(
-                page,
-                "APPLICATION",
-                "CART3R ANGEL SENSI"
-        );
+        addInfoCard(page, "APPLICATION",
+                "CART3R ANGEL SENSI");
 
-        addInfoCard(
-                page,
-                "PACKAGE",
-                "com.cart3r.angel"
-        );
+        addInfoCard(page, "PACKAGE",
+                "com.cart3r.angel");
 
-        addInfoCard(
-                page,
-                "VERSION",
-                "1.0"
-        );
+        addInfoCard(page, "VERSION",
+                "1.0");
 
-        addInfoCard(
-                page,
-                "CONFIGURATION",
-                "Các giá trị X/Y và chuyển động được lưu cục bộ."
-        );
+        addInfoCard(page, "CONFIGURATION",
+                "Các giá trị X/Y và chuyển động được lưu cục bộ.");
     }
 
     // ================= MORE =================
@@ -671,21 +589,18 @@ public class MainActivity extends Activity {
     private void showMore() {
         addSection(page, "SYSTEM TOOLS");
 
-        addButton(page, "KIỂM TRA SHIZUKU", PANEL, v ->
-                checkShizuku()
-        );
+        addButton(page, "KIỂM TRA SHIZUKU", PANEL,
+                v -> checkShizuku());
 
-        addButton(page, "MỞ CÀI ĐẶT TRỢ NĂNG", PANEL, v -> {
-            startActivity(
-                    new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-            );
-        });
+        addButton(page, "MỞ CÀI ĐẶT TRỢ NĂNG", PANEL, v ->
+                startActivity(
+                        new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                ));
 
         addButton(page, "MỞ KHU VỰC OWNER", PANEL, v ->
                 startActivity(
                         new Intent(this, OwnerActivity.class)
-                )
-        );
+                ));
 
         addSection(page, "ACCOUNT");
 
@@ -705,11 +620,9 @@ public class MainActivity extends Activity {
                     .getMethod("pingBinder")
                     .invoke(null);
 
-            toast(
-                    available
-                            ? "SHIZUKU ĐÃ KẾT NỐI"
-                            : "SHIZUKU CHƯA KẾT NỐI"
-            );
+            toast(available
+                    ? "SHIZUKU ĐÃ KẾT NỐI"
+                    : "SHIZUKU CHƯA KẾT NỐI");
 
         } catch (Exception e) {
             toast("CHƯA CÓ SHIZUKU API HOẶC CHƯA KẾT NỐI");
@@ -722,9 +635,9 @@ public class MainActivity extends Activity {
         TextView text = new TextView(this);
         text.setText(title);
         text.setTextColor(RED);
-        text.setTextSize(11);
+        text.setTextSize(15);
         text.setTypeface(null, Typeface.BOLD);
-        text.setPadding(0, dp(16), 0, dp(9));
+        text.setPadding(0, dp(18), 0, dp(12));
         parent.addView(text);
     }
 
@@ -735,16 +648,16 @@ public class MainActivity extends Activity {
     ) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(14), dp(13), dp(14), dp(13));
-        card.setBackground(shape(PANEL, 12));
+        card.setPadding(dp(17), dp(16), dp(17), dp(16));
+        card.setBackground(shape(PANEL, 13));
 
         LinearLayout.LayoutParams lp = params(-1, -2);
-        lp.bottomMargin = dp(9);
+        lp.bottomMargin = dp(11);
         parent.addView(card, lp);
 
-        addText(card, title, 12, WHITE, true);
-        addSpace(card, 5);
-        addText(card, description, 11, GRAY, false);
+        addText(card, title, 15, WHITE, true);
+        addSpace(card, 7);
+        addText(card, description, 14, GRAY, false);
     }
 
     private void addButton(
@@ -756,14 +669,17 @@ public class MainActivity extends Activity {
         Button button = new Button(this);
         button.setText(title);
         button.setTextColor(WHITE);
-        button.setTextSize(11);
+        button.setTextSize(15);
         button.setAllCaps(false);
         button.setTypeface(null, Typeface.BOLD);
         button.setGravity(Gravity.CENTER);
-        button.setBackground(shape(color, 11));
+        button.setSingleLine(false);
+        button.setMaxLines(2);
+        button.setPadding(dp(10), dp(8), dp(10), dp(8));
+        button.setBackground(shape(color, 13));
 
-        LinearLayout.LayoutParams lp = params(-1, 48);
-        lp.bottomMargin = dp(8);
+        LinearLayout.LayoutParams lp = params(-1, dp(62));
+        lp.bottomMargin = dp(11);
 
         parent.addView(button, lp);
         button.setOnClickListener(listener);
@@ -779,7 +695,9 @@ public class MainActivity extends Activity {
         TextView text = new TextView(this);
         text.setText(value);
         text.setTextColor(color);
-        text.setTextSize(size);
+        text.setTextSize(size + 2);
+        text.setLineSpacing(dp(3), 1f);
+        text.setIncludeFontPadding(true);
 
         if (bold) {
             text.setTypeface(null, Typeface.BOLD);
@@ -804,10 +722,7 @@ public class MainActivity extends Activity {
             int width,
             int height
     ) {
-        return new LinearLayout.LayoutParams(
-                width == -1 ? -1 : width,
-                height == -1 ? -1 : height
-        );
+        return new LinearLayout.LayoutParams(width, height);
     }
 
     private int dp(int value) {
