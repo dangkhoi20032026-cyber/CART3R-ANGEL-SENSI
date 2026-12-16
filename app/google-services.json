@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "948767915894",
+    "project_id": "cart3r-angel",
+    "storage_bucket": "cart3r-angel.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:948767915894:android:ab71ec26e8eb7c6901c457",
+        "android_client_info": {
+          "package_name": "com.cart3r.angel"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBsy2nsrC6uEbkWn-uDcISSMtx2DBEAtw0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
