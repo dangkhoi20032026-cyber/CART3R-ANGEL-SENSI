@@ -2,6 +2,9 @@ package com.cart3r.angel;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ComponentName;
+import android.content.ServiceConnection;
+import android.os.IBinder;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -23,6 +26,28 @@ public class MainActivity extends Activity {
     private TextView xValue, yValue, speedValue, swipeValue;
     private TextView touchResult;
     private SeekBar xBar, yBar, speedBar, swipeBar;
+
+    private IInputCheckService inputCheckService;
+    private boolean inputCheckBound = false;
+    private final Shizuku.UserServiceArgs inputCheckArgs =
+        new Shizuku.UserServiceArgs(
+            new ComponentName(BuildConfig.APPLICATION_ID, InputCheckUserService.class.getName())
+        ).daemon(false).processNameSuffix("inputcheck").tag("angel-input-check").version(1);
+
+    private final ServiceConnection inputCheckConnection = new ServiceConnection() {
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder service) {
+            inputCheckService = IInputCheckService.Stub.asInterface(service);
+            inputCheckBound = true;
+            runInputCheckRemote();
+        }
+
+        @Override
+        public void onServiceDisconnected(ComponentName name) {
+            inputCheckService = null;
+            inputCheckBound = false;
+        }
+    };
 
     private static final int REQUEST_CODE = 1001;
     private static final String PREFS = "angel_motion";
@@ -79,6 +104,9 @@ public class MainActivity extends Activity {
 
         Button checkInputPermission = addButton("KIỂM TRA QUYỀN INPUT");
         checkInputPermission.setOnClickListener(v -> checkInputAccess());
+
+        Button checkViaShizuku = addButton("KIỂM TRA INPUT QUA SHIZUKU");
+        checkViaShizuku.setOnClickListener(v -> checkInputViaShizuku());
 
         touchResult = new TextView(this);
         touchResult.setTextColor(Color.rgb(255, 130, 140));
@@ -177,6 +205,38 @@ public class MainActivity extends Activity {
         }
 
         touchResult.setText(result.toString());
+    }
+
+    private void checkInputViaShizuku() {
+        if (!Shizuku.pingBinder()) {
+            touchResult.setText("Shizuku chưa chạy.");
+            return;
+        }
+        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+            touchResult.setText("ANGEL chưa được cấp quyền Shizuku. Hãy bấm KẾT NỐI SHIZUKU trước.");
+            return;
+        }
+        touchResult.setText("Đang kết nối UserService qua Shizuku...");
+        try {
+            Shizuku.bindUserService(inputCheckArgs, inputCheckConnection);
+        } catch (Exception e) {
+            touchResult.setText("Không khởi động được UserService: " + e.getMessage());
+        }
+    }
+
+    private void runInputCheckRemote() {
+        new Thread(() -> {
+            String result;
+            try {
+                result = inputCheckService == null
+                    ? "UserService chưa kết nối."
+                    : inputCheckService.checkInputNodes();
+            } catch (Exception e) {
+                result = "Lỗi kiểm tra qua Shizuku: " + e.getMessage();
+            }
+            final String output = result;
+            runOnUiThread(() -> touchResult.setText(output));
+        }).start();
     }
 
     private void checkInputAccess() {
@@ -341,6 +401,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         Shizuku.removeRequestPermissionResultListener(permissionListener);
+        if (inputCheckBound) {
+            try {
+                Shizuku.unbindUserService(inputCheckArgs, inputCheckConnection, true);
+            } catch (Exception ignored) {
+            }
+            inputCheckBound = false;
+            inputCheckService = null;
+        }
         super.onDestroy();
     }
 }
