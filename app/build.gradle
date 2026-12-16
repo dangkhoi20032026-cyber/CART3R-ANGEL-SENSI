@@ -2,7 +2,9 @@ plugins {
     id 'com.android.application'
 }
 
-android {
+android {buildFeatures {
+    aidl true
+}
     namespace 'com.cart3r.angel'
     compileSdk 35
 
