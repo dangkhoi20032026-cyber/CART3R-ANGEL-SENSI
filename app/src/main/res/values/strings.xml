@@ -1,5 +1,10 @@
-
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
+
     <string name="app_name">CART3R ANGEL SENSI</string>
-    <string name="angel_accessibility_description">Nhận biết khi Free Fire đang ở phía trước để cập nhật trạng thái ANGEL.</string>
+
+    <string name="angel_accessibility_description">
+        Nhận biết khi Free Fire đang ở phía trước để cập nhật trạng thái ANGEL.
+    </string>
+
 </resources>
