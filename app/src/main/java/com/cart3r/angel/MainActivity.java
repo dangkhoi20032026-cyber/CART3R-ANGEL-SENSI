@@ -43,7 +43,6 @@ public class MainActivity extends Activity {
 
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor();
-
     private final Handler handler = new Handler();
 
     private boolean checking = false;
@@ -131,15 +130,18 @@ public class MainActivity extends Activity {
         passwordInput.setTextColor(WHITE);
         passwordInput.setHintTextColor(GRAY);
         passwordInput.setHint("Nhập CART3R USER KEY");
-        passwordInput.setTextSize(17);
-        passwordInput.setPadding(dp(16), 0, dp(16), 0);
+        passwordInput.setTextSize(20);
+        passwordInput.setPadding(
+                dp(20), dp(12), dp(20), dp(12)
+        );
+        passwordInput.setMinHeight(dp(75));
         passwordInput.setInputType(
                 InputType.TYPE_CLASS_TEXT |
                 InputType.TYPE_TEXT_VARIATION_PASSWORD
         );
         passwordInput.setBackground(shape(PANEL, 13));
 
-        root.addView(passwordInput, params(-1, dp(65)));
+        root.addView(passwordInput, params(-1, dp(82)));
 
         addSpace(root, 14);
 
