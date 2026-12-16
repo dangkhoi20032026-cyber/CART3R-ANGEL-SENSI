@@ -10,6 +10,7 @@ import android.graphics.Color;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.widget.*;
+import java.io.File;
 
 import rikka.shizuku.Shizuku;
 
@@ -76,10 +77,13 @@ public class MainActivity extends Activity {
         Button checkTouch = addButton("KIỂM TRA CẢM ỨNG");
         checkTouch.setOnClickListener(v -> checkTouchDevices());
 
+        Button checkInputPermission = addButton("KIỂM TRA QUYỀN INPUT");
+        checkInputPermission.setOnClickListener(v -> checkInputAccess());
+
         touchResult = new TextView(this);
         touchResult.setTextColor(Color.rgb(255, 130, 140));
         touchResult.setTextSize(13);
-        touchResult.setText("Chưa kiểm tra thiết bị cảm ứng.");
+        touchResult.setText("Chưa kiểm tra thiết bị.");
         touchResult.setPadding(0, 8, 0, 12);
         layout.addView(touchResult);
 
@@ -137,20 +141,18 @@ public class MainActivity extends Activity {
         Button toggle = addButton("BẬT / TẮT ANGEL");
         toggle.setOnClickListener(v -> toggleOverlay());
 
-        addText("Kiểm tra này chỉ liệt kê thiết bị Android công khai. Nó không đọc hoặc thay đổi cảm ứng bên trong Free Fire.");
+        addText("Các nút kiểm tra chỉ đọc thông tin Android và quyền truy cập của tiến trình ANGEL. Chúng không chặn, ghi hoặc phát lại thao tác chạm trong Free Fire.");
     }
 
     private void checkTouchDevices() {
         StringBuilder result = new StringBuilder();
-        result.append("THIẾT BỊ INPUT ANDROID\\n");
+        result.append("THIẾT BỊ INPUT ANDROID\n\n");
 
         try {
             int[] ids = InputDevice.getDeviceIds();
-
             if (ids == null || ids.length == 0) {
                 result.append("Android không trả về thiết bị input nào.");
             } else {
-                int count = 0;
                 for (int id : ids) {
                     InputDevice device = InputDevice.getDevice(id);
                     if (device == null) continue;
@@ -160,34 +162,69 @@ public class MainActivity extends Activity {
                         (sources & InputDevice.SOURCE_TOUCHSCREEN)
                         == InputDevice.SOURCE_TOUCHSCREEN;
 
-                    result.append("\\n")
-                          .append(touchscreen ? "[TOUCHSCREEN] " : "[INPUT] ")
+                    result.append(touchscreen ? "[TOUCHSCREEN] " : "[INPUT] ")
                           .append(device.getName())
-                          .append("\\nID: ").append(id)
+                          .append("\nID: ").append(id)
                           .append(" | Vendor: ").append(device.getVendorId())
                           .append(" | Product: ").append(device.getProductId())
-                          .append("\\nSources: 0x")
+                          .append("\nSources: 0x")
                           .append(Integer.toHexString(sources))
-                          .append("\\n");
-                    count++;
-                }
-
-                if (count == 0) {
-                    result.append("Không đọc được thông tin thiết bị.");
+                          .append("\n\n");
                 }
             }
-
-            result.append("\\nLưu ý: danh sách này không chứng minh ứng dụng có quyền chặn hoặc phát lại thao tác chạm.");
         } catch (Exception e) {
-            result.append("LỖI: ")
-                  .append(e.getClass().getSimpleName())
-                  .append(": ")
-                  .append(e.getMessage());
+            result.append("LỖI: ").append(e.getMessage());
         }
 
-        if (touchResult != null) {
-            touchResult.setText(result.toString());
+        touchResult.setText(result.toString());
+    }
+
+    private void checkInputAccess() {
+        StringBuilder result = new StringBuilder();
+        result.append("KIỂM TRA QUYỀN INPUT\n\n");
+
+        boolean binderReady = false;
+        boolean shizukuGranted = false;
+
+        try {
+            binderReady = Shizuku.pingBinder();
+            shizukuGranted = binderReady &&
+                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
+        } catch (Exception e) {
+            result.append("Lỗi kiểm tra Shizuku: ").append(e.getMessage()).append("\n");
         }
+
+        result.append("Shizuku đang chạy: ")
+              .append(binderReady ? "CÓ" : "KHÔNG")
+              .append("\nQuyền Shizuku của ANGEL: ")
+              .append(shizukuGranted ? "ĐÃ CẤP" : "CHƯA CẤP")
+              .append("\n\n");
+
+        File inputDir = new File("/dev/input");
+        result.append("/dev/input tồn tại: ")
+              .append(inputDir.exists() ? "CÓ" : "KHÔNG")
+              .append("\nTiến trình ANGEL đọc được thư mục: ")
+              .append(inputDir.canRead() ? "CÓ" : "KHÔNG")
+              .append("\n\n");
+
+        File[] nodes = inputDir.listFiles();
+        if (nodes == null || nodes.length == 0) {
+            result.append("ANGEL không liệt kê được các nút /dev/input.\n");
+        } else {
+            for (File node : nodes) {
+                if (node.getName().startsWith("event")) {
+                    result.append(node.getName())
+                          .append(" | đọc: ")
+                          .append(node.canRead() ? "CÓ" : "KHÔNG")
+                          .append(" | ghi: ")
+                          .append(node.canWrite() ? "CÓ" : "KHÔNG")
+                          .append("\n");
+                }
+            }
+        }
+
+        result.append("\nLƯU Ý: Đây là quyền của tiến trình ứng dụng ANGEL, không phải quyền shell của Shizuku. Kết quả này không xác nhận khả năng đọc luồng chạm và không cho phép ANGEL điều khiển cảm ứng trong game.");
+        touchResult.setText(result.toString());
     }
 
     private SeekBar.OnSeekBarChangeListener sliderListener(TextView label, String name) {
