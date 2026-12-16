@@ -1,3 +1,4 @@
+
 package com.cart3r.angel;
 
 import android.app.Activity;
@@ -37,13 +38,10 @@ public class MainActivity extends Activity {
     private SharedPreferences authPrefs;
 
     private LinearLayout root;
-    private TextView monitorStatus;
-    private TextView shizukuStatus;
-    private TextView accelerationValue;
-    private TextView swipeValue;
+    private LinearLayout page;
+    private LinearLayout navigation;
+
     private TextView accountStatus;
-    private SeekBar accelerationBar;
-    private SeekBar swipeBar;
     private EditText passwordInput;
 
     private final ExecutorService executor =
@@ -52,12 +50,13 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler();
 
     private boolean checking = false;
+    private int currentTab = 0;
 
-    private final int bg = Color.rgb(15, 16, 19);
-    private final int panel = Color.rgb(27, 29, 34);
-    private final int red = Color.rgb(190, 55, 65);
-    private final int white = Color.rgb(238, 238, 240);
-    private final int gray = Color.rgb(155, 158, 165);
+    private final int BG = Color.rgb(12, 13, 17);
+    private final int PANEL = Color.rgb(27, 29, 36);
+    private final int RED = Color.rgb(230, 48, 65);
+    private final int WHITE = Color.rgb(245, 245, 248);
+    private final int GRAY = Color.rgb(155, 158, 168);
 
     private final Runnable countdownTask = new Runnable() {
         @Override
@@ -74,8 +73,8 @@ public class MainActivity extends Activity {
 
             if (accountStatus != null) {
                 accountStatus.setText(
-                    "TÀI KHOẢN USER\nThời gian còn lại: "
-                    + formatTime(remaining)
+                        "USER ACTIVE  •  CÒN LẠI "
+                                + formatTime(remaining)
                 );
             }
 
@@ -95,8 +94,7 @@ public class MainActivity extends Activity {
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(20), dp(18), dp(28));
-        root.setBackgroundColor(bg);
+        root.setBackgroundColor(BG);
 
         scroll.addView(root);
         setContentView(scroll);
@@ -116,82 +114,61 @@ public class MainActivity extends Activity {
         return authPrefs.getString(TOKEN, "");
     }
 
+    // ================= LOGIN =================
+
     private void showLogin() {
         handler.removeCallbacks(countdownTask);
         root.removeAllViews();
+        root.setPadding(dp(22), dp(45), dp(22), dp(30));
 
-        TextView brand = new TextView(this);
-        brand.setText("CART3R");
-        brand.setTextColor(red);
-        brand.setTextSize(14);
-        brand.setTypeface(null, Typeface.BOLD);
-        root.addView(brand);
+        addText(root, "C A R T 3 R", 14, RED, true);
+        addText(root, "ANGEL SENSI", 32, WHITE, true);
+        addText(root, "SECURE CONTROL CENTER", 11, GRAY, false);
 
-        TextView title = new TextView(this);
-        title.setText("ANGEL SENSI");
-        title.setTextColor(white);
-        title.setTextSize(29);
-        title.setTypeface(null, Typeface.BOLD);
-        root.addView(title);
-
-        TextView subtitle = new TextView(this);
-        subtitle.setText("SECURE CLOUD KEY ACCESS");
-        subtitle.setTextColor(gray);
-        subtitle.setTextSize(11);
-        subtitle.setPadding(0, dp(4), 0, dp(25));
-        root.addView(subtitle);
-
-        addSection("NHẬP USER KEY");
+        addSpace(root, 35);
+        addSection(root, "ĐĂNG NHẬP HỆ THỐNG");
 
         passwordInput = new EditText(this);
         passwordInput.setSingleLine(true);
-        passwordInput.setTextColor(white);
-        passwordInput.setHintTextColor(gray);
-        passwordInput.setHint("CART3R_...");
+        passwordInput.setTextColor(WHITE);
+        passwordInput.setHintTextColor(GRAY);
+        passwordInput.setHint("Nhập CART3R USER KEY");
         passwordInput.setTextSize(14);
         passwordInput.setInputType(
-            InputType.TYPE_CLASS_TEXT
-            | InputType.TYPE_TEXT_VARIATION_PASSWORD
+                InputType.TYPE_CLASS_TEXT
+                        | InputType.TYPE_TEXT_VARIATION_PASSWORD
         );
-        passwordInput.setPadding(dp(14), dp(12), dp(14), dp(12));
-        passwordInput.setBackground(background(panel, 10));
+        passwordInput.setPadding(dp(15), 0, dp(15), 0);
+        passwordInput.setBackground(shape(PANEL, 12));
 
-        root.addView(
-            passwordInput,
-            new LinearLayout.LayoutParams(-1, dp(52))
-        );
+        root.addView(passwordInput, params(-1, 55));
 
-        addButton("ĐĂNG NHẬP", v -> login());
+        addSpace(root, 12);
 
-        // NÚT MỞ KHU VỰC OWNER
-        addButton("MỞ KHU VỰC OWNER", v ->
-            startActivity(new Intent(this, OwnerActivity.class))
+        addButton(root, "ĐĂNG NHẬP USER", RED, v -> login());
+
+        addButton(root, "MỞ KHU VỰC OWNER", PANEL, v ->
+                startActivity(new Intent(this, OwnerActivity.class))
         );
 
-        TextView info = new TextView(this);
-        info.setText(
-            "Đăng nhập cần kết nối Internet.\n"
-            + "USER KEY được xác thực trực tiếp với máy chủ CART3R."
+        addSpace(root, 20);
+
+        addText(
+                root,
+                "USER KEY được xác thực trực tiếp với máy chủ CART3R.",
+                12, GRAY, false
         );
-        info.setTextColor(gray);
-        info.setTextSize(12);
-        info.setPadding(0, dp(18), 0, 0);
-        root.addView(info);
     }
 
     private void login() {
         String key = passwordInput.getText().toString().trim();
 
         if (!key.startsWith("CART3R_") || key.length() < 15) {
-            Toast.makeText(
-                this,
-                "USER KEY không đúng định dạng",
-                Toast.LENGTH_LONG
-            ).show();
+            toast("USER KEY không đúng định dạng");
             return;
         }
 
-        setLoginEnabled(false);
+        passwordInput.setEnabled(false);
 
         executor.execute(() -> {
             try {
@@ -202,48 +179,34 @@ public class MainActivity extends Activity {
                 long expiry = result.optLong("key_expires_at", 0);
 
                 if (!result.optBoolean("success", false)
-                    || !"USER".equals(role)
-                    || token.isEmpty()
-                    || expiry <= 0) {
+                        || !"USER".equals(role)
+                        || token.isEmpty()
+                        || expiry <= 0) {
                     throw new Exception(
-                        "Phản hồi đăng nhập không hợp lệ"
+                            "Phản hồi đăng nhập không hợp lệ"
                     );
                 }
 
                 authPrefs.edit()
-                    .putString(TOKEN, token)
-                    .putLong(KEY_EXPIRY, expiry)
-                    .apply();
+                        .putString(TOKEN, token)
+                        .putLong(KEY_EXPIRY, expiry)
+                        .apply();
 
                 runOnUiThread(() -> {
-                    Toast.makeText(
-                        this,
-                        "ĐĂNG NHẬP USER THÀNH CÔNG",
-                        Toast.LENGTH_SHORT
-                    ).show();
-
+                    toast("ĐĂNG NHẬP THÀNH CÔNG");
                     buildUI();
                 });
 
             } catch (Exception e) {
                 runOnUiThread(() -> {
-                    setLoginEnabled(true);
-
-                    Toast.makeText(
-                        this,
-                        "Đăng nhập thất bại: " + e.getMessage(),
-                        Toast.LENGTH_LONG
-                    ).show();
+                    passwordInput.setEnabled(true);
+                    toast("Đăng nhập thất bại: " + e.getMessage());
                 });
             }
         });
     }
 
-    private void setLoginEnabled(boolean enabled) {
-        if (passwordInput != null) {
-            passwordInput.setEnabled(enabled);
-        }
-    }
+    // ================= SESSION =================
 
     private void verifySession() {
         if (checking) return;
@@ -265,8 +228,8 @@ public class MainActivity extends Activity {
                     }
 
                     authPrefs.edit()
-                        .putLong(KEY_EXPIRY, expiry)
-                        .apply();
+                            .putLong(KEY_EXPIRY, expiry)
+                            .apply();
 
                     buildUI();
                 });
@@ -282,28 +245,23 @@ public class MainActivity extends Activity {
 
     private void showConnectionError(String message) {
         root.removeAllViews();
+        root.setPadding(dp(22), dp(40), dp(22), dp(30));
 
-        TextView title = new TextView(this);
-        title.setText("KHÔNG THỂ XÁC THỰC");
-        title.setTextColor(red);
-        title.setTextSize(22);
-        title.setTypeface(null, Typeface.BOLD);
-        root.addView(title);
+        addText(root, "KHÔNG THỂ XÁC THỰC", 22, RED, true);
+        addSpace(root, 12);
 
-        TextView detail = new TextView(this);
-        detail.setText(
-            "Không thể kết nối hoặc xác thực máy chủ.\n"
-            + "Lỗi: " + message
-            + "\n\nHãy kiểm tra Internet rồi thử lại."
+        addText(
+                root,
+                "Kiểm tra kết nối Internet rồi thử lại.\n"
+                        + "Chi tiết: " + message,
+                13, WHITE, false
         );
-        detail.setTextColor(white);
-        detail.setTextSize(13);
-        detail.setPadding(0, dp(15), 0, dp(15));
-        root.addView(detail);
 
-        addButton("THỬ KẾT NỐI LẠI", v -> verifySession());
+        addSpace(root, 15);
 
-        addButton("ĐĂNG NHẬP BẰNG KEY", v -> {
+        addButton(root, "THỬ LẠI", RED, v -> verifySession());
+
+        addButton(root, "ĐĂNG NHẬP BẰNG KEY", PANEL, v -> {
             authPrefs.edit().clear().apply();
             showLogin();
         });
@@ -312,191 +270,8 @@ public class MainActivity extends Activity {
     private void logoutLocal(String message) {
         handler.removeCallbacks(countdownTask);
         authPrefs.edit().clear().apply();
-
-        Toast.makeText(
-            this,
-            message,
-            Toast.LENGTH_LONG
-        ).show();
-
+        toast(message);
         showLogin();
-    }
-
-    private String formatTime(long millis) {
-        long seconds = millis / 1000;
-        long hours = seconds / 3600;
-        long minutes = (seconds % 3600) / 60;
-        long secs = seconds % 60;
-
-        return String.format(
-            Locale.US,
-            "%02d:%02d:%02d",
-            hours, minutes, secs
-        );
-    }
-
-    private void buildUI() {
-        handler.removeCallbacks(countdownTask);
-        root.removeAllViews();
-
-        TextView brand = new TextView(this);
-        brand.setText("CART3R");
-        brand.setTextColor(red);
-        brand.setTextSize(13);
-        brand.setTypeface(null, Typeface.BOLD);
-        root.addView(brand);
-
-        TextView title = new TextView(this);
-        title.setText("ANGEL SENSI");
-        title.setTextColor(white);
-        title.setTextSize(29);
-        title.setTypeface(null, Typeface.BOLD);
-        root.addView(title);
-
-        TextView version = new TextView(this);
-        version.setText("CONTROL CENTER / CLOUD AUTH");
-        version.setTextColor(gray);
-        version.setTextSize(10);
-        version.setPadding(0, dp(4), 0, dp(18));
-        root.addView(version);
-
-        addSection("TÀI KHOẢN");
-
-        accountStatus = addValueText();
-
-        long expiry = authPrefs.getLong(KEY_EXPIRY, 0);
-        long remaining = expiry - System.currentTimeMillis();
-
-        accountStatus.setText(
-            "TÀI KHOẢN USER\nThời gian còn lại: "
-            + formatTime(Math.max(0, remaining))
-        );
-
-        handler.post(countdownTask);
-
-        addButton("KIỂM TRA TÀI KHOẢN", v -> verifySession());
-
-        addSection("QUẢN LÝ CẤU HÌNH");
-        addButton("LƯU CẤU HÌNH", v -> saveConfig());
-        addButton("TẢI CẤU HÌNH", v -> loadConfig());
-
-        addSection("CHỌN TOUCH ZONE");
-        addButton("TOÀN MÀN HÌNH", v -> selectZone("full"));
-        addButton("NỬA PHẢI MÀN HÌNH", v -> selectZone("right"));
-        addButton("NỬA TRÁI MÀN HÌNH", v -> selectZone("left"));
-
-        addSection("ACCELERATION");
-
-        accelerationValue = addValueText();
-
-        accelerationBar = addSeekBar(
-            prefs.getInt("acceleration", 20),
-            100,
-            value -> {
-                prefs.edit()
-                    .putInt("acceleration", value)
-                    .apply();
-
-                accelerationValue.setText("Giá trị: " + value);
-            }
-        );
-
-        accelerationValue.setText(
-            "Giá trị: " + accelerationBar.getProgress()
-        );
-
-        addSection("SWIPE SPEED");
-
-        swipeValue = addValueText();
-
-        swipeBar = addSeekBar(
-            prefs.getInt("swipe_speed", 50),
-            100,
-            value -> {
-                prefs.edit()
-                    .putInt("swipe_speed", value)
-                    .apply();
-
-                swipeValue.setText("Giá trị: " + value);
-            }
-        );
-
-        swipeValue.setText(
-            "Giá trị: " + swipeBar.getProgress()
-        );
-
-        addSection("KHỞI ĐỘNG CÙNG ANDROID");
-
-        boolean boot = prefs.getBoolean("boot_enabled", false);
-
-        addButton(
-            boot
-                ? "TẮT KHỞI ĐỘNG CÙNG ANDROID"
-                : "BẬT KHỞI ĐỘNG CÙNG ANDROID",
-            v -> {
-                boolean next = !prefs.getBoolean(
-                    "boot_enabled", false
-                );
-
-                prefs.edit()
-                    .putBoolean("boot_enabled", next)
-                    .apply();
-
-                Toast.makeText(
-                    this,
-                    next ? "Đã lưu tùy chọn khởi động"
-                         : "Đã tắt tùy chọn",
-                    Toast.LENGTH_SHORT
-                ).show();
-
-                buildUI();
-            }
-        );
-
-        addSection("KIỂM TRA SHIZUKU");
-
-        shizukuStatus = addValueText();
-        checkShizuku();
-
-        addButton(
-            "KIỂM TRA LẠI SHIZUKU",
-            v -> checkShizuku()
-        );
-
-        addSection("FREE FIRE MONITOR");
-
-        monitorStatus = addValueText();
-        refreshGameStatus();
-
-        addButton(
-            "LÀM MỚI TRẠNG THÁI",
-            v -> refreshGameStatus()
-        );
-
-        addButton("MỞ CÀI ĐẶT TRỢ NĂNG", v -> {
-            Intent intent = new Intent(
-                Settings.ACTION_ACCESSIBILITY_SETTINGS
-            );
-            startActivity(intent);
-        });
-
-        addButton("ĐĂNG XUẤT", v -> logout());
-
-        addSection("THÔNG TIN ỨNG DỤNG");
-
-        TextView info = new TextView(this);
-        info.setText(
-            "CART3R ANGEL SENSI\n"
-            + "Package: com.cart3r.angel\n\n"
-            + "Cấu hình Acceleration và Swipe Speed "
-            + "được lưu trong ứng dụng; không trực tiếp "
-            + "thay đổi luồng cảm ứng của Free Fire."
-        );
-        info.setTextColor(gray);
-        info.setTextSize(12);
-        info.setPadding(dp(14), dp(14), dp(14), dp(14));
-        info.setBackground(background(panel, 12));
-        root.addView(info);
     }
 
     private void logout() {
@@ -510,226 +285,552 @@ public class MainActivity extends Activity {
             try {
                 AngelApi.logout(token);
             } catch (Exception ignored) {
-                // Phiên cục bộ đã được xóa.
             }
         });
     }
 
-    private void addSection(String name) {
-        TextView text = new TextView(this);
-        text.setText(name);
-        text.setTextColor(red);
-        text.setTextSize(12);
-        text.setTypeface(null, Typeface.BOLD);
-        text.setPadding(0, dp(20), 0, dp(9));
-        root.addView(text);
+    private String formatTime(long millis) {
+        long seconds = millis / 1000;
+        long hours = seconds / 3600;
+        long minutes = (seconds % 3600) / 60;
+        long secs = seconds % 60;
+
+        return String.format(
+                Locale.US,
+                "%02d:%02d:%02d",
+                hours, minutes, secs
+        );
     }
 
-    private void addButton(
-        String name,
-        View.OnClickListener listener
-    ) {
-        Button button = new Button(this);
-        button.setText(name);
-        button.setTextColor(white);
-        button.setTextSize(12);
-        button.setAllCaps(false);
-        button.setGravity(Gravity.CENTER_VERTICAL);
-        button.setBackground(background(panel, 10));
-        button.setPadding(dp(14), dp(8), dp(14), dp(8));
+    // ================= MAIN UI =================
 
-        LinearLayout.LayoutParams lp =
-            new LinearLayout.LayoutParams(-1, dp(49));
+    private void buildUI() {
+        handler.removeCallbacks(countdownTask);
 
-        lp.bottomMargin = dp(7);
+        root.removeAllViews();
+        root.setPadding(dp(16), dp(20), dp(16), dp(20));
 
-        root.addView(button, lp);
-        button.setOnClickListener(listener);
-    }
+        // Header
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setPadding(dp(16), dp(15), dp(16), dp(15));
+        header.setBackground(shape(PANEL, 15));
 
-    private TextView addValueText() {
-        TextView text = new TextView(this);
-        text.setTextColor(white);
-        text.setTextSize(12);
-        text.setPadding(dp(12), dp(10), dp(12), dp(10));
-        text.setBackground(background(panel, 9));
+        addText(header, "C A R T 3 R", 12, RED, true);
+        addText(header, "ANGEL SENSI", 27, WHITE, true);
+        addText(header, "CONTROL CENTER  •  V1.0", 10, GRAY, false);
 
-        root.addView(
-            text,
-            new LinearLayout.LayoutParams(-1, -2)
+        root.addView(header, params(-1, -2));
+
+        addSpace(root, 12);
+
+        // Account status
+        accountStatus = new TextView(this);
+        accountStatus.setTextColor(WHITE);
+        accountStatus.setTextSize(12);
+        accountStatus.setPadding(dp(14), dp(12), dp(14), dp(12));
+        accountStatus.setBackground(shape(PANEL, 12));
+
+        root.addView(accountStatus, params(-1, -2));
+
+        long expiry = authPrefs.getLong(KEY_EXPIRY, 0);
+        accountStatus.setText(
+                "USER ACTIVE  •  CÒN LẠI "
+                        + formatTime(Math.max(
+                                0,
+                                expiry - System.currentTimeMillis()
+                        ))
         );
 
-        return text;
+        handler.post(countdownTask);
+
+        addSpace(root, 15);
+
+        // Content page
+        page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        root.addView(page, params(-1, -2));
+
+        // Bottom navigation
+        navigation = new LinearLayout(this);
+        navigation.setOrientation(LinearLayout.HORIZONTAL);
+        navigation.setGravity(Gravity.CENTER);
+        navigation.setPadding(0, dp(8), 0, dp(8));
+        navigation.setBackground(shape(PANEL, 14));
+
+        LinearLayout.LayoutParams navParams = params(-1, -2);
+        navParams.topMargin = dp(12);
+        root.addView(navigation, navParams);
+
+        showTab(0);
     }
 
-    private SeekBar addSeekBar(
-        int initial,
-        int max,
-        java.util.function.IntConsumer callback
+    private void showTab(int tab) {
+        currentTab = tab;
+        page.removeAllViews();
+        navigation.removeAllViews();
+
+        String[] names = {
+                "TRANG CHỦ",
+                "CẤU HÌNH",
+                "THÔNG TIN",
+                "THÊM"
+        };
+
+        for (int i = 0; i < names.length; i++) {
+            final int index = i;
+
+            TextView item = new TextView(this);
+            item.setText(names[i]);
+            item.setTextSize(9);
+            item.setGravity(Gravity.CENTER);
+            item.setTypeface(null, Typeface.BOLD);
+            item.setTextColor(
+                    currentTab == i ? RED : GRAY
+            );
+            item.setPadding(dp(4), dp(12), dp(4), dp(12));
+
+            navigation.addView(
+                    item,
+                    new LinearLayout.LayoutParams(0, -2, 1)
+            );
+
+            item.setOnClickListener(v -> showTab(index));
+        }
+
+        if (tab == 0) showHome();
+        if (tab == 1) showConfig();
+        if (tab == 2) showInfo();
+        if (tab == 3) showMore();
+    }
+
+    // ================= HOME =================
+
+    private void showHome() {
+        addSection(page, "SYSTEM STATUS");
+
+        addInfoCard(
+                page,
+                "ANGEL SENSI",
+                "Ứng dụng đang hoạt động"
+        );
+
+        addInfoCard(
+                page,
+                "USER SESSION",
+                "Phiên đăng nhập được xác thực qua máy chủ"
+        );
+
+        addInfoCard(
+                page,
+                "FREE FIRE MONITOR",
+                "Trạng thái theo dõi cục bộ, không can thiệp game"
+        );
+
+        addSpace(page, 8);
+
+        addButton(page, "KIỂM TRA TÀI KHOẢN", RED,
+                v -> verifySession());
+
+        addButton(page, "MỞ KHU VỰC OWNER", PANEL,
+                v -> startActivity(
+                        new Intent(this, OwnerActivity.class)
+                ));
+    }
+
+    // ================= CONFIG =================
+
+    private void showConfig() {
+        addSection(page, "SENSITIVITY CONFIG");
+
+        addText(
+                page,
+                "Hai giá trị X/Y là thông số cấu hình được lưu trong ứng dụng.",
+                11, GRAY, false
+        );
+
+        addSpace(page, 8);
+
+        addSlider(
+                page,
+                "SENSI X",
+                "sensi_x",
+                50
+        );
+
+        addSlider(
+                page,
+                "SENSI Y",
+                "sensi_y",
+                50
+        );
+
+        addSection(page, "MOVEMENT CONFIG");
+
+        addSlider(
+                page,
+                "ACCELERATION",
+                "acceleration",
+                20
+        );
+
+        addSlider(
+                page,
+                "SWIPE SPEED",
+                "swipe_speed",
+                50
+        );
+
+        addSection(page, "TOUCH ZONE");
+
+        addZoneButton(page, "TOÀN MÀN HÌNH", "full");
+        addZoneButton(page, "NỬA TRÁI", "left");
+        addZoneButton(page, "NỬA PHẢI", "right");
+
+        addSpace(page, 12);
+
+        addButton(page, "LƯU CẤU HÌNH", RED,
+                v -> saveConfig());
+
+        addButton(page, "TẢI CẤU HÌNH ĐÃ LƯU", PANEL,
+                v -> loadConfig());
+
+        addText(
+                page,
+                "Lưu ý: các thanh chỉnh sửa chỉ lưu giá trị trong ứng dụng; "
+                        + "không tự thay đổi độ nhạy hoặc luồng cảm ứng của Free Fire.",
+                10, GRAY, false
+        );
+    }
+
+    private void addSlider(
+            LinearLayout parent,
+            String title,
+            String key,
+            int defaultValue
     ) {
-        SeekBar bar = new SeekBar(this);
-        bar.setMax(max);
-        bar.setProgress(Math.max(0, Math.min(max, initial)));
-        root.addView(bar);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        card.setBackground(shape(PANEL, 12));
 
-        bar.setOnSeekBarChangeListener(
-            new SeekBar.OnSeekBarChangeListener() {
+        LinearLayout.LayoutParams cardParams = params(-1, -2);
+        cardParams.bottomMargin = dp(9);
+        parent.addView(card, cardParams);
 
-                @Override
-                public void onProgressChanged(
-                    SeekBar seekBar,
-                    int value,
-                    boolean fromUser
-                ) {
-                    if (fromUser) callback.accept(value);
+        TextView label = new TextView(this);
+        label.setTextColor(WHITE);
+        label.setTextSize(12);
+        label.setTypeface(null, Typeface.BOLD);
+
+        int initial = prefs.getInt(key, defaultValue);
+        label.setText(title + "     " + initial);
+
+        card.addView(label);
+
+        SeekBar seek = new SeekBar(this);
+        seek.setMax(100);
+        seek.setProgress(Math.max(0, Math.min(100, initial)));
+        card.addView(seek);
+
+        seek.setOnSeekBarChangeListener(
+                new SeekBar.OnSeekBarChangeListener() {
+                    @Override
+                    public void onProgressChanged(
+                            SeekBar bar,
+                            int value,
+                            boolean fromUser
+                    ) {
+                        label.setText(title + "     " + value);
+
+                        if (fromUser) {
+                            prefs.edit().putInt(key, value).apply();
+                        }
+                    }
+
+                    @Override
+                    public void onStartTrackingTouch(SeekBar bar) {}
+
+                    @Override
+                    public void onStopTrackingTouch(SeekBar bar) {}
                 }
-
-                @Override
-                public void onStartTrackingTouch(SeekBar seekBar) {}
-
-                @Override
-                public void onStopTrackingTouch(SeekBar seekBar) {}
-            }
         );
-
-        return bar;
     }
 
-    private void selectZone(String zone) {
-        prefs.edit()
-            .putString("touch_zone", zone)
-            .apply();
+    private void addZoneButton(
+            LinearLayout parent,
+            String label,
+            String value
+    ) {
+        boolean selected = prefs.getString(
+                "touch_zone", "full"
+        ).equals(value);
 
-        String name = zone.equals("full")
-            ? "Toàn màn hình"
-            : zone.equals("right")
-                ? "Nửa phải màn hình"
-                : "Nửa trái màn hình";
+        addButton(
+                parent,
+                (selected ? "✓  " : "") + label,
+                selected ? RED : PANEL,
+                v -> {
+                    prefs.edit()
+                            .putString("touch_zone", value)
+                            .apply();
 
-        Toast.makeText(
-            this,
-            "Đã chọn: " + name,
-            Toast.LENGTH_SHORT
-        ).show();
+                    toast("Đã chọn " + label);
+                    showTab(1);
+                }
+        );
     }
 
     private void saveConfig() {
         prefs.edit()
-            .putInt(
-                "saved_acceleration",
-                prefs.getInt("acceleration", 20)
-            )
-            .putInt(
-                "saved_swipe_speed",
-                prefs.getInt("swipe_speed", 50)
-            )
-            .putString(
-                "saved_touch_zone",
-                prefs.getString("touch_zone", "full")
-            )
-            .apply();
+                .putInt(
+                        "saved_sensi_x",
+                        prefs.getInt("sensi_x", 50)
+                )
+                .putInt(
+                        "saved_sensi_y",
+                        prefs.getInt("sensi_y", 50)
+                )
+                .putInt(
+                        "saved_acceleration",
+                        prefs.getInt("acceleration", 20)
+                )
+                .putInt(
+                        "saved_swipe_speed",
+                        prefs.getInt("swipe_speed", 50)
+                )
+                .putString(
+                        "saved_touch_zone",
+                        prefs.getString("touch_zone", "full")
+                )
+                .apply();
 
-        Toast.makeText(
-            this,
-            "Đã lưu cấu hình",
-            Toast.LENGTH_SHORT
-        ).show();
+        toast("ĐÃ LƯU CẤU HÌNH");
     }
 
     private void loadConfig() {
         prefs.edit()
-            .putInt(
-                "acceleration",
-                prefs.getInt("saved_acceleration", 20)
-            )
-            .putInt(
-                "swipe_speed",
-                prefs.getInt("saved_swipe_speed", 50)
-            )
-            .putString(
-                "touch_zone",
-                prefs.getString("saved_touch_zone", "full")
-            )
-            .apply();
+                .putInt(
+                        "sensi_x",
+                        prefs.getInt("saved_sensi_x", 50)
+                )
+                .putInt(
+                        "sensi_y",
+                        prefs.getInt("saved_sensi_y", 50)
+                )
+                .putInt(
+                        "acceleration",
+                        prefs.getInt("saved_acceleration", 20)
+                )
+                .putInt(
+                        "swipe_speed",
+                        prefs.getInt("saved_swipe_speed", 50)
+                )
+                .putString(
+                        "touch_zone",
+                        prefs.getString("saved_touch_zone", "full")
+                )
+                .apply();
 
-        buildUI();
+        toast("ĐÃ TẢI CẤU HÌNH");
+        showTab(1);
+    }
 
-        Toast.makeText(
-            this,
-            "Đã tải cấu hình",
-            Toast.LENGTH_SHORT
-        ).show();
+    // ================= INFO =================
+
+    private void showInfo() {
+        addSection(page, "ABOUT CART3R");
+
+        addInfoCard(
+                page,
+                "APPLICATION",
+                "CART3R ANGEL SENSI"
+        );
+
+        addInfoCard(
+                page,
+                "PACKAGE",
+                "com.cart3r.angel"
+        );
+
+        addInfoCard(
+                page,
+                "VERSION",
+                "1.0"
+        );
+
+        addInfoCard(
+                page,
+                "CONFIGURATION",
+                "Các giá trị X/Y và chuyển động được lưu cục bộ."
+        );
+    }
+
+    // ================= MORE =================
+
+    private void showMore() {
+        addSection(page, "SYSTEM TOOLS");
+
+        addButton(page, "KIỂM TRA SHIZUKU", PANEL, v ->
+                checkShizuku()
+        );
+
+        addButton(page, "MỞ CÀI ĐẶT TRỢ NĂNG", PANEL, v -> {
+            startActivity(
+                    new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            );
+        });
+
+        addButton(page, "MỞ KHU VỰC OWNER", PANEL, v ->
+                startActivity(
+                        new Intent(this, OwnerActivity.class)
+                )
+        );
+
+        addSection(page, "ACCOUNT");
+
+        addButton(page, "KIỂM TRA PHIÊN", RED,
+                v -> verifySession());
+
+        addButton(page, "ĐĂNG XUẤT", PANEL,
+                v -> logout());
     }
 
     private void checkShizuku() {
-        if (shizukuStatus == null) return;
-
         try {
             Class<?> shizuku =
-                Class.forName("rikka.shizuku.Shizuku");
+                    Class.forName("rikka.shizuku.Shizuku");
 
             boolean available = (boolean) shizuku
-                .getMethod("pingBinder")
-                .invoke(null);
+                    .getMethod("pingBinder")
+                    .invoke(null);
 
-            shizukuStatus.setText(
-                available
-                    ? "Shizuku: ĐÃ KẾT NỐI"
-                    : "Shizuku: CHƯA KẾT NỐI"
+            toast(
+                    available
+                            ? "SHIZUKU ĐÃ KẾT NỐI"
+                            : "SHIZUKU CHƯA KẾT NỐI"
             );
 
         } catch (Exception e) {
-            shizukuStatus.setText(
-                "Shizuku: CHƯA CÓ API / CHƯA KẾT NỐI"
-            );
+            toast("CHƯA CÓ SHIZUKU API HOẶC CHƯA KẾT NỐI");
         }
     }
 
-    private void refreshGameStatus() {
-        if (monitorStatus == null) return;
+    // ================= UI HELPERS =================
 
-        boolean active = prefs.getBoolean(
-            "ff_foreground", false
-        );
-
-        String pkg = prefs.getString("ff_package", "");
-
-        monitorStatus.setText(
-            active
-                ? "ĐÃ PHÁT HIỆN FREE FIRE\n" + pkg
-                : "CHƯA PHÁT HIỆN FREE FIRE\n"
-                  + "Kiểm tra dịch vụ ANGEL Game Monitor."
-        );
+    private void addSection(LinearLayout parent, String title) {
+        TextView text = new TextView(this);
+        text.setText(title);
+        text.setTextColor(RED);
+        text.setTextSize(11);
+        text.setTypeface(null, Typeface.BOLD);
+        text.setPadding(0, dp(16), 0, dp(9));
+        parent.addView(text);
     }
 
-    private GradientDrawable background(
-        int color,
-        int radius
+    private void addInfoCard(
+            LinearLayout parent,
+            String title,
+            String description
     ) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(13), dp(14), dp(13));
+        card.setBackground(shape(PANEL, 12));
+
+        LinearLayout.LayoutParams lp = params(-1, -2);
+        lp.bottomMargin = dp(9);
+        parent.addView(card, lp);
+
+        addText(card, title, 12, WHITE, true);
+        addSpace(card, 5);
+        addText(card, description, 11, GRAY, false);
+    }
+
+    private void addButton(
+            LinearLayout parent,
+            String title,
+            int color,
+            View.OnClickListener listener
+    ) {
+        Button button = new Button(this);
+        button.setText(title);
+        button.setTextColor(WHITE);
+        button.setTextSize(11);
+        button.setAllCaps(false);
+        button.setTypeface(null, Typeface.BOLD);
+        button.setGravity(Gravity.CENTER);
+        button.setBackground(shape(color, 11));
+
+        LinearLayout.LayoutParams lp = params(-1, 48);
+        lp.bottomMargin = dp(8);
+
+        parent.addView(button, lp);
+        button.setOnClickListener(listener);
+    }
+
+    private void addText(
+            LinearLayout parent,
+            String value,
+            int size,
+            int color,
+            boolean bold
+    ) {
+        TextView text = new TextView(this);
+        text.setText(value);
+        text.setTextColor(color);
+        text.setTextSize(size);
+
+        if (bold) {
+            text.setTypeface(null, Typeface.BOLD);
+        }
+
+        parent.addView(text);
+    }
+
+    private void addSpace(LinearLayout parent, int height) {
+        View space = new View(this);
+        parent.addView(space, params(1, dp(height)));
+    }
+
+    private GradientDrawable shape(int color, int radius) {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
         drawable.setCornerRadius(dp(radius));
         return drawable;
     }
 
+    private LinearLayout.LayoutParams params(
+            int width,
+            int height
+    ) {
+        return new LinearLayout.LayoutParams(
+                width == -1 ? -1 : width,
+                height == -1 ? -1 : height
+        );
+    }
+
     private int dp(int value) {
         return (int) (
-            value * getResources()
-                .getDisplayMetrics().density
+                value * getResources()
+                        .getDisplayMetrics().density
         );
+    }
+
+    private void toast(String message) {
+        Toast.makeText(
+                this,
+                message,
+                Toast.LENGTH_SHORT
+        ).show();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
 
-        if (prefs != null) {
-            if (hasSession()) {
-                verifySession();
-            } else {
-                checkShizuku();
-                refreshGameStatus();
-            }
+        if (authPrefs != null && hasSession()) {
+            verifySession();
         }
     }
 
