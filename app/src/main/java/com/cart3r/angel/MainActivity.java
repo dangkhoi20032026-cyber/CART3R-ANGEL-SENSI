@@ -30,8 +30,9 @@ public class MainActivity extends Activity {
     private static final String OWNER_KEY = "CART3R_ANGEL_OWNER";
     private static final String USER_KEY = "CART3R_ANGEL_USER";
 
-    // Sẽ điền Android ID của máy OWNER sau.
-    private static final String OWNER_DEVICE_ID = "CHUA_DANG_KY";
+    // ANDROID ID MAY OWNER
+    private static final String OWNER_DEVICE_ID =
+            "394142cdad1ae868";
 
     private SharedPreferences prefs;
     private LinearLayout root;
@@ -83,8 +84,7 @@ public class MainActivity extends Activity {
     private boolean isOwnerDevice() {
         String currentId = getAngelAndroidId();
 
-        return !OWNER_DEVICE_ID.equals("CHUA_DANG_KY")
-                && currentId.equalsIgnoreCase(OWNER_DEVICE_ID);
+        return currentId.equalsIgnoreCase(OWNER_DEVICE_ID);
     }
 
     // ===== KEY CHECK =====
