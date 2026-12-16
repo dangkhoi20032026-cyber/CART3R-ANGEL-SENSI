@@ -149,7 +149,6 @@ public class OwnerActivity extends Activity {
 
         button("LÀM MỚI DANH SÁCH", PANEL, v -> loadKeys());
 
-        // Nút thu hồi luôn hiển thị.
         button("THU HỒI KEY THEO ID", RED,
                 v -> showRevokeDialog());
 
@@ -189,10 +188,17 @@ public class OwnerActivity extends Activity {
                     throw new Exception("Không tạo được key");
                 }
 
-                String key = result.getString("key");
+                long id = result.optLong("id", 0);
+                String key = result.optString("key", "");
+
+                if (id <= 0 || key.isEmpty()) {
+                    throw new Exception(
+                            "Server chưa trả về KEY ID hoặc USER KEY hợp lệ"
+                    );
+                }
 
                 runOnUiThread(() -> {
-                    showCreatedKey(key);
+                    showCreatedKey(id, key);
                     loadKeys();
                 });
 
@@ -204,11 +210,13 @@ public class OwnerActivity extends Activity {
         });
     }
 
-    private void showCreatedKey(String key) {
+    // ================= SHOW CREATED KEY =================
+
+    private void showCreatedKey(long id, String key) {
         EditText output = new EditText(this);
         output.setText(key);
         output.setTextColor(WHITE);
-        output.setTextSize(15);
+        output.setTextSize(14);
         output.setTextIsSelectable(true);
         output.setPadding(dp(12), dp(12), dp(12), dp(12));
         output.setBackground(bg(PANEL, 10));
@@ -216,29 +224,55 @@ public class OwnerActivity extends Activity {
         LinearLayout layout = new LinearLayout(this);
         layout.setPadding(dp(12), dp(8), dp(12), dp(8));
         layout.setOrientation(LinearLayout.VERTICAL);
+
+        TextView idView = new TextView(this);
+        idView.setText("KEY ID: " + id);
+        idView.setTextColor(RED);
+        idView.setTextSize(24);
+        idView.setTypeface(null, Typeface.BOLD);
+        idView.setPadding(dp(5), dp(10), dp(5), dp(15));
+
+        TextView hint = new TextView(this);
+        hint.setText("USER KEY TƯƠNG ỨNG");
+        hint.setTextColor(GRAY);
+        hint.setTextSize(12);
+        hint.setPadding(dp(5), 0, dp(5), dp(8));
+
+        layout.addView(idView);
+        layout.addView(hint);
         layout.addView(output);
 
         new AlertDialog.Builder(this)
-                .setTitle("USER KEY MỚI")
+                .setTitle("TẠO USER KEY THÀNH CÔNG")
                 .setMessage(
-                        "Key có thời hạn 24 giờ. "
-                        + "Hãy sao chép và gửi cho người dùng."
+                        "KEY ID: " + id
+                        + "\n\nDùng ID này để thu hồi đúng key."
+                        + "\nKey có thời hạn 24 giờ."
                 )
                 .setView(layout)
-                .setPositiveButton("SAO CHÉP", (dialog, which) -> {
-                    ClipboardManager clipboard =
-                            (ClipboardManager) getSystemService(
-                                    Context.CLIPBOARD_SERVICE
-                            );
-
-                    clipboard.setPrimaryClip(
-                            ClipData.newPlainText("USER KEY", key)
-                    );
-
+                .setNeutralButton("SAO CHÉP ID", (dialog, which) -> {
+                    copyText("KEY ID", String.valueOf(id));
+                    toast("Đã sao chép KEY ID #" + id);
+                })
+                .setPositiveButton("SAO CHÉP KEY", (dialog, which) -> {
+                    copyText("USER KEY", key);
                     toast("Đã sao chép USER KEY");
                 })
                 .setNegativeButton("ĐÓNG", null)
                 .show();
+    }
+
+    private void copyText(String label, String value) {
+        ClipboardManager clipboard =
+                (ClipboardManager) getSystemService(
+                        Context.CLIPBOARD_SERVICE
+                );
+
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(
+                    ClipData.newPlainText(label, value)
+            );
+        }
     }
 
     // ================= LOAD KEYS =================
@@ -264,6 +298,8 @@ public class OwnerActivity extends Activity {
             }
         });
     }
+
+    // ================= RENDER KEYS =================
 
     private void renderKeys(JSONObject data) {
         if (resultView == null) return;
@@ -305,7 +341,14 @@ public class OwnerActivity extends Activity {
 
         resultView.setText(out.toString());
 
-        // Các nút thu hồi riêng cho từng key USER đang hoạt động.
+        // Xóa các nút thu hồi cũ trước khi dựng lại.
+        int resultIndex = root.indexOfChild(resultView);
+
+        while (root.getChildCount() > resultIndex + 1) {
+            root.removeViewAt(resultIndex + 1);
+        }
+
+        // Tạo nút thu hồi riêng cho từng key USER đang hoạt động.
         for (int i = 0; i < keys.length(); i++) {
             JSONObject item = keys.optJSONObject(i);
             if (item == null) continue;
@@ -391,6 +434,12 @@ public class OwnerActivity extends Activity {
 
                 if (!result.optBoolean("success", false)) {
                     throw new Exception("Máy chủ từ chối thu hồi key");
+                }
+
+                if (!result.optBoolean("revoked", false)) {
+                    throw new Exception(
+                            "KEY không tồn tại hoặc đã bị thu hồi"
+                    );
                 }
 
                 runOnUiThread(() -> {
