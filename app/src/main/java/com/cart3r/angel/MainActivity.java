@@ -1,3 +1,4 @@
+
 package com.cart3r.angel;
 
 import android.app.Activity;
@@ -6,6 +7,8 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.provider.Settings;
@@ -40,6 +43,7 @@ public class MainActivity extends Activity {
 
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor();
+
     private final Handler handler = new Handler();
 
     private boolean checking = false;
@@ -140,6 +144,7 @@ public class MainActivity extends Activity {
         addSpace(root, 14);
 
         addButton(root, "ĐĂNG NHẬP USER", RED, v -> login());
+
         addButton(root, "MỞ KHU VỰC OWNER", PANEL, v ->
                 startActivity(new Intent(this, OwnerActivity.class))
         );
@@ -325,6 +330,7 @@ public class MainActivity extends Activity {
         root.addView(accountStatus, params(-1, -2));
 
         long expiry = authPrefs.getLong(KEY_EXPIRY, 0);
+
         accountStatus.setText(
                 "USER ACTIVE  •  CÒN LẠI "
                         + formatTime(Math.max(
@@ -404,17 +410,62 @@ public class MainActivity extends Activity {
                 "Phiên đăng nhập được xác thực qua máy chủ");
 
         addInfoCard(page, "FREE FIRE MONITOR",
-                "Trạng thái theo dõi cục bộ, không can thiệp game");
+                "Theo dõi trạng thái ứng dụng Free Fire cục bộ");
 
         addSpace(page, 8);
 
-        addButton(page, "KIỂM TRA TÀI KHOẢN", RED,
+        addButton(page, "BẬT BẢNG ANGEL", RED,
+                v -> startAngelOverlay());
+
+        addButton(page, "TẮT BẢNG ANGEL", PANEL,
+                v -> stopAngelOverlay());
+
+        addButton(page, "KIỂM TRA TÀI KHOẢN", PANEL,
                 v -> verifySession());
 
         addButton(page, "MỞ KHU VỰC OWNER", PANEL,
                 v -> startActivity(
                         new Intent(this, OwnerActivity.class)
                 ));
+
+        addText(
+                page,
+                "Bảng ANGEL là lớp phủ hiển thị và cấu hình cục bộ. "
+                        + "Nó không tự thay đổi luồng cảm ứng của Free Fire.",
+                12, GRAY, false
+        );
+    }
+
+    private void startAngelOverlay() {
+        if (!Settings.canDrawOverlays(this)) {
+            Intent intent = new Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())
+            );
+            startActivity(intent);
+            toast("Hãy cấp quyền hiển thị trên ứng dụng khác");
+            return;
+        }
+
+        Intent service = new Intent(this, TouchZoneService.class);
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(service);
+            } else {
+                startService(service);
+            }
+
+            toast("ĐANG BẬT BẢNG ANGEL");
+
+        } catch (Exception e) {
+            toast("Không thể bật bảng: " + e.getMessage());
+        }
+    }
+
+    private void stopAngelOverlay() {
+        stopService(new Intent(this, TouchZoneService.class));
+        toast("ĐÃ GỬI LỆNH TẮT BẢNG ANGEL");
     }
 
     // ================= CONFIG =================
