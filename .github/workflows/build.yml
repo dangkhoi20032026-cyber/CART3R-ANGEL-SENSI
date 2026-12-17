@@ -12,11 +12,12 @@ permissions:
 
 concurrency:
   group: cart3r-angel-build
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout source
@@ -37,13 +38,20 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             echo "Build attempt $attempt"
+
             if gradle assembleDebug --no-daemon --stacktrace; then
+              echo "BUILD SUCCESS"
               exit 0
             fi
+
+            echo "Build attempt $attempt failed"
+
             if [ "$attempt" -lt 3 ]; then
               sleep $((attempt * 30))
             fi
           done
+
+          echo "BUILD FAILED AFTER 3 ATTEMPTS"
           exit 1
 
       - name: Rename APK
