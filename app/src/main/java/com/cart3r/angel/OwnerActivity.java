@@ -38,7 +38,7 @@ public class OwnerActivity extends Activity {
     private EditText secretInput;
     private TextView resultView;
 
-    private String ownerSecret = "";
+    private volatile String ownerSecret = "";
 
     private final int BG = Color.rgb(12, 13, 17);
     private final int PANEL = Color.rgb(27, 29, 36);
@@ -67,6 +67,7 @@ public class OwnerActivity extends Activity {
 
     private void showLogin() {
         root.removeAllViews();
+        resultView = null;
 
         title("C A R T 3 R");
         title("OWNER CONTROL");
@@ -123,6 +124,8 @@ public class OwnerActivity extends Activity {
                 }
 
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+
                     toast("OWNER XÁC THỰC THÀNH CÔNG");
                     showDashboard(data);
                 });
@@ -131,9 +134,12 @@ public class OwnerActivity extends Activity {
                 ownerSecret = "";
 
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+
                     if (secretInput != null) {
                         secretInput.setEnabled(true);
                     }
+
                     toast("Lỗi: " + e.getMessage());
                 });
             }
@@ -203,14 +209,18 @@ public class OwnerActivity extends Activity {
                 }
 
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+
                     showCreatedKey(id, key);
                     loadKeys();
                 });
 
             } catch (Exception e) {
-                runOnUiThread(() ->
-                        toast("Tạo key lỗi: " + e.getMessage())
-                );
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        toast("Tạo key lỗi: " + e.getMessage());
+                    }
+                });
             }
         });
     }
@@ -296,13 +306,19 @@ public class OwnerActivity extends Activity {
                 JSONObject data =
                         AngelApi.ownerList(ownerSecret);
 
-                runOnUiThread(() -> renderKeys(data));
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        renderKeys(data);
+                    }
+                });
 
             } catch (Exception e) {
-                runOnUiThread(() ->
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
                         toast("Không tải được danh sách: "
-                                + e.getMessage())
-                );
+                                + e.getMessage());
+                    }
+                });
             }
         });
     }
@@ -449,19 +465,33 @@ public class OwnerActivity extends Activity {
                 }
 
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+
                     toast("Đã thu hồi key #" + id);
                     loadKeys();
                 });
 
             } catch (Exception e) {
-                runOnUiThread(() ->
-                        toast("Thu hồi lỗi: " + e.getMessage())
-                );
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        toast("Thu hồi lỗi: " + e.getMessage());
+                    }
+                });
             }
         });
     }
 
     // ================= HELPERS =================
+
+    // FIX: Hàm text() bị thiếu trong code cũ.
+    private TextView text(String value) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextColor(WHITE);
+        t.setTextSize(16);
+        t.setIncludeFontPadding(true);
+        return t;
+    }
 
     private String formatDate(long timestamp) {
         if (timestamp <= 0) return "Không xác định";
