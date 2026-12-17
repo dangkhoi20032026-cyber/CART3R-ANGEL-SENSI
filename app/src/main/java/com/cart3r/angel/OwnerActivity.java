@@ -12,6 +12,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
+import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -77,15 +78,19 @@ public class OwnerActivity extends Activity {
         secretInput.setTextColor(WHITE);
         secretInput.setHintTextColor(GRAY);
         secretInput.setHint("Nhập OWNER_SECRET");
-        secretInput.setTextSize(17);
+        secretInput.setTextSize(20);
         secretInput.setBackground(bg(PANEL, 13));
-        secretInput.setPadding(dp(15), dp(12), dp(15), dp(12));
+        secretInput.setPadding(
+                dp(20), dp(15), dp(20), dp(15)
+        );
+        secretInput.setMinHeight(dp(80));
+        secretInput.setHorizontallyScrolling(true);
         secretInput.setInputType(
                 InputType.TYPE_CLASS_TEXT |
                 InputType.TYPE_TEXT_VARIATION_PASSWORD
         );
 
-        root.addView(secretInput, params(-1, 65));
+        root.addView(secretInput, params(-1, dp(85)));
 
         space(14);
 
@@ -216,9 +221,12 @@ public class OwnerActivity extends Activity {
         EditText output = new EditText(this);
         output.setText(key);
         output.setTextColor(WHITE);
-        output.setTextSize(14);
+        output.setTextSize(17);
         output.setTextIsSelectable(true);
-        output.setPadding(dp(12), dp(12), dp(12), dp(12));
+        output.setSingleLine(true);
+        output.setHorizontallyScrolling(true);
+        output.setPadding(dp(15), dp(15), dp(15), dp(15));
+        output.setMinHeight(dp(75));
         output.setBackground(bg(PANEL, 10));
 
         LinearLayout layout = new LinearLayout(this);
@@ -341,14 +349,12 @@ public class OwnerActivity extends Activity {
 
         resultView.setText(out.toString());
 
-        // Xóa các nút thu hồi cũ trước khi dựng lại.
         int resultIndex = root.indexOfChild(resultView);
 
         while (root.getChildCount() > resultIndex + 1) {
             root.removeViewAt(resultIndex + 1);
         }
 
-        // Tạo nút thu hồi riêng cho từng key USER đang hoạt động.
         for (int i = 0; i < keys.length(); i++) {
             JSONObject item = keys.optJSONObject(i);
             if (item == null) continue;
@@ -500,17 +506,6 @@ public class OwnerActivity extends Activity {
         root.addView(t);
     }
 
-    private TextView text(String value) {
-        TextView t = new TextView(this);
-        t.setText(value);
-        t.setTextColor(WHITE);
-        t.setTextSize(15);
-        t.setLineSpacing(dp(3), 1f);
-        t.setPadding(dp(13), dp(13), dp(13), dp(13));
-        t.setBackground(bg(PANEL, 12));
-        return t;
-    }
-
     private void button(
             String value,
             int color,
@@ -524,7 +519,7 @@ public class OwnerActivity extends Activity {
         b.setAllCaps(false);
         b.setMaxLines(2);
         b.setSingleLine(false);
-        b.setGravity(android.view.Gravity.CENTER);
+        b.setGravity(Gravity.CENTER);
         b.setPadding(dp(10), dp(8), dp(10), dp(8));
         b.setBackground(bg(color, 12));
 
