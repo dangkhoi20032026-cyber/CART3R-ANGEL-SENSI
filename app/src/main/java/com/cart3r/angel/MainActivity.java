@@ -4,6 +4,7 @@ package com.cart3r.angel;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -29,20 +30,25 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import rikka.shizuku.Shizuku;
+
 public class MainActivity extends Activity {
 
     private static final String PREFS = "angel_motion";
     private static final String AUTH_PREFS = "angel_auth";
     private static final String TOKEN = "session_token";
     private static final String KEY_EXPIRY = "key_expires_at";
+    private static final int SHIZUKU_REQUEST_CODE = 4201;
 
     private SharedPreferences prefs, authPrefs;
     private LinearLayout root, page, navigation;
     private TextView accountStatus;
+    private TextView shizukuStatusView;
     private EditText passwordInput;
 
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor();
+
     private final Handler handler = new Handler();
 
     private boolean checking = false;
@@ -53,6 +59,20 @@ public class MainActivity extends Activity {
     private final int RED = Color.rgb(230, 48, 65);
     private final int WHITE = Color.rgb(245, 245, 248);
     private final int GRAY = Color.rgb(175, 178, 188);
+
+    private final Shizuku.OnRequestPermissionResultListener
+            shizukuPermissionListener =
+            (requestCode, grantResult) -> {
+                if (requestCode != SHIZUKU_REQUEST_CODE) return;
+
+                if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                    toast("ANGEL ĐÃ ĐƯỢC CẤP QUYỀN SHIZUKU");
+                } else {
+                    toast("ANGEL CHƯA ĐƯỢC CẤP QUYỀN SHIZUKU");
+                }
+
+                updateShizukuStatus();
+            };
 
     private final Runnable countdownTask = new Runnable() {
         @Override
@@ -84,6 +104,10 @@ public class MainActivity extends Activity {
 
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         authPrefs = getSharedPreferences(AUTH_PREFS, MODE_PRIVATE);
+
+        Shizuku.addRequestPermissionResultListener(
+                shizukuPermissionListener
+        );
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -416,6 +440,9 @@ public class MainActivity extends Activity {
 
         addSpace(page, 8);
 
+        addButton(page, "VÀO FREE FIRE", RED,
+                v -> launchFreeFire());
+
         addButton(page, "BẬT BẢNG ANGEL", RED,
                 v -> startAngelOverlay());
 
@@ -468,6 +495,31 @@ public class MainActivity extends Activity {
     private void stopAngelOverlay() {
         stopService(new Intent(this, TouchZoneService.class));
         toast("ĐÃ GỬI LỆNH TẮT BẢNG ANGEL");
+    }
+
+    // ================= FREE FIRE =================
+
+    private void launchFreeFire() {
+        String[] packages = {
+                "com.garena.ffvn",
+                "com.dts.freefireth",
+                "com.dts.freefiremax"
+        };
+
+        for (String packageName : packages) {
+            try {
+                Intent launch = getPackageManager()
+                        .getLaunchIntentForPackage(packageName);
+
+                if (launch != null) {
+                    startActivity(launch);
+                    return;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        toast("Không tìm thấy Free Fire trên thiết bị");
     }
 
     // ================= CONFIG =================
@@ -675,10 +727,27 @@ public class MainActivity extends Activity {
     // ================= MORE =================
 
     private void showMore() {
-        addSection(page, "SYSTEM TOOLS");
+        addSection(page, "SHIZUKU CONNECTION");
+
+        shizukuStatusView = new TextView(this);
+        shizukuStatusView.setTextColor(WHITE);
+        shizukuStatusView.setTextSize(14);
+        shizukuStatusView.setPadding(
+                dp(16), dp(14), dp(16), dp(14)
+        );
+        shizukuStatusView.setBackground(shape(PANEL, 13));
+
+        page.addView(shizukuStatusView, params(-1, -2));
+        updateShizukuStatus();
 
         addButton(page, "KIỂM TRA SHIZUKU", PANEL,
-                v -> checkShizuku());
+                v -> refreshShizukuStatus());
+
+        addButton(page, "CẤP QUYỀN SHIZUKU CHO ANGEL", RED,
+                v -> requestShizukuPermission());
+
+        addButton(page, "MỞ ỨNG DỤNG SHIZUKU", PANEL,
+                v -> openShizukuApp());
 
         addButton(page, "MỞ CÀI ĐẶT TRỢ NĂNG", PANEL, v ->
                 startActivity(
@@ -699,21 +768,83 @@ public class MainActivity extends Activity {
                 v -> logout());
     }
 
-    private void checkShizuku() {
+    // ================= SHIZUKU =================
+
+    private String getShizukuStatus() {
         try {
-            Class<?> shizuku =
-                    Class.forName("rikka.shizuku.Shizuku");
+            if (!Shizuku.pingBinder()) {
+                return "CHƯA KẾT NỐI DỊCH VỤ SHIZUKU";
+            }
 
-            boolean available = (boolean) shizuku
-                    .getMethod("pingBinder")
-                    .invoke(null);
+            if (Shizuku.checkSelfPermission()
+                    == PackageManager.PERMISSION_GRANTED) {
+                return "ĐÃ KẾT NỐI • ANGEL ĐÃ ĐƯỢC CẤP QUYỀN";
+            }
 
-            toast(available
-                    ? "SHIZUKU ĐÃ KẾT NỐI"
-                    : "SHIZUKU CHƯA KẾT NỐI");
+            return "ĐÃ KẾT NỐI • ANGEL CHƯA ĐƯỢC CẤP QUYỀN";
 
         } catch (Exception e) {
-            toast("CHƯA CÓ SHIZUKU API HOẶC CHƯA KẾT NỐI");
+            return "KHÔNG THỂ KIỂM TRA SHIZUKU";
+        }
+    }
+
+    private void updateShizukuStatus() {
+        if (shizukuStatusView != null) {
+            shizukuStatusView.setText(getShizukuStatus());
+        }
+    }
+
+    private void refreshShizukuStatus() {
+        String status = getShizukuStatus();
+        updateShizukuStatus();
+        toast(status);
+    }
+
+    private void requestShizukuPermission() {
+        try {
+            if (!Shizuku.pingBinder()) {
+                toast("SHIZUKU CHƯA CHẠY. Hãy mở Shizuku và nhấn Start.");
+                openShizukuApp();
+                return;
+            }
+
+            if (Shizuku.isPreV11()) {
+                toast("Phiên bản Shizuku này không được hỗ trợ.");
+                return;
+            }
+
+            if (Shizuku.checkSelfPermission()
+                    == PackageManager.PERMISSION_GRANTED) {
+                toast("ANGEL ĐÃ CÓ QUYỀN SHIZUKU");
+                updateShizukuStatus();
+                return;
+            }
+
+            Shizuku.requestPermission(SHIZUKU_REQUEST_CODE);
+
+        } catch (Exception e) {
+            toast("Không thể yêu cầu quyền Shizuku: " + e.getMessage());
+        }
+    }
+
+    private void openShizukuApp() {
+        try {
+            Intent launch = getPackageManager()
+                    .getLaunchIntentForPackage(
+                            "moe.shizuku.privileged.api"
+                    );
+
+            if (launch != null) {
+                startActivity(launch);
+            } else {
+                startActivity(new Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://shizuku.rikka.app/download/")
+                ));
+            }
+
+        } catch (Exception e) {
+            toast("Không mở được Shizuku: " + e.getMessage());
         }
     }
 
@@ -831,6 +962,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        updateShizukuStatus();
 
         if (authPrefs != null && hasSession()) {
             verifySession();
@@ -840,6 +972,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacks(countdownTask);
+
+        Shizuku.removeRequestPermissionResultListener(
+                shizukuPermissionListener
+        );
+
         executor.shutdown();
         super.onDestroy();
     }
