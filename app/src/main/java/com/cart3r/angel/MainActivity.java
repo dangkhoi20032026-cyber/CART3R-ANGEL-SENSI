@@ -476,18 +476,26 @@ public class MainActivity extends Activity {
         addSection(page, "SENSITIVITY CONFIG");
 
         addText(page,
-                "Hai giá trị X/Y là thông số cấu hình được lưu trong ứng dụng.",
+                "Chọn cấu hình mẫu hoặc tự chỉnh X/Y. "
+                        + "Giá trị tối đa trong ANGEL là 200.",
                 13, GRAY, false);
 
-        addSpace(page, 8);
+        addSection(page, "SENSITIVITY PROFILE");
 
-        addSlider(page, "SENSI X", "sensi_x", 50);
-        addSlider(page, "SENSI Y", "sensi_y", 50);
+        addProfileButton(page, "NHẸ", 60, 60);
+        addProfileButton(page, "MƯỢT", 100, 100);
+        addProfileButton(page, "NHẠY", 150, 150);
+        addProfileButton(page, "SUPER 10X", 200, 200);
+
+        addSection(page, "CUSTOM X/Y");
+
+        addSlider(page, "SENSI X", "sensi_x", 50, 200);
+        addSlider(page, "SENSI Y", "sensi_y", 50, 200);
 
         addSection(page, "MOVEMENT CONFIG");
 
-        addSlider(page, "ACCELERATION", "acceleration", 20);
-        addSlider(page, "SWIPE SPEED", "swipe_speed", 50);
+        addSlider(page, "ACCELERATION", "acceleration", 20, 100);
+        addSlider(page, "SWIPE SPEED", "swipe_speed", 50, 100);
 
         addSection(page, "TOUCH ZONE");
 
@@ -504,16 +512,37 @@ public class MainActivity extends Activity {
                 v -> loadConfig());
 
         addText(page,
-                "Các giá trị chỉ được lưu trong ứng dụng, "
-                        + "không tự thay đổi độ nhạy hoặc luồng cảm ứng của Free Fire.",
+                "Lưu ý: profile chỉ lưu giá trị trong ANGEL. "
+                        + "Chúng không tự ép Free Fire vượt giới hạn "
+                        + "độ nhạy hoặc thay đổi luồng cảm ứng của game.",
                 12, GRAY, false);
+    }
+
+    private void addProfileButton(
+            LinearLayout parent,
+            String name,
+            int x,
+            int y
+    ) {
+        addButton(parent, name + "  •  X " + x + " / Y " + y,
+                PANEL, v -> {
+                    prefs.edit()
+                            .putInt("sensi_x", x)
+                            .putInt("sensi_y", y)
+                            .putString("sensi_profile", name)
+                            .apply();
+
+                    toast("Đã chọn profile " + name);
+                    showTab(1);
+                });
     }
 
     private void addSlider(
             LinearLayout parent,
             String title,
             String key,
-            int defaultValue
+            int defaultValue,
+            int maxValue
     ) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -530,12 +559,14 @@ public class MainActivity extends Activity {
         label.setTypeface(null, Typeface.BOLD);
 
         int initial = prefs.getInt(key, defaultValue);
+        initial = Math.max(0, Math.min(maxValue, initial));
+
         label.setText(title + "     " + initial);
         card.addView(label);
 
         SeekBar seek = new SeekBar(this);
-        seek.setMax(100);
-        seek.setProgress(Math.max(0, Math.min(100, initial)));
+        seek.setMax(maxValue);
+        seek.setProgress(initial);
         card.addView(seek);
 
         seek.setOnSeekBarChangeListener(
@@ -596,6 +627,8 @@ public class MainActivity extends Activity {
                         prefs.getInt("swipe_speed", 50))
                 .putString("saved_touch_zone",
                         prefs.getString("touch_zone", "full"))
+                .putString("saved_sensi_profile",
+                        prefs.getString("sensi_profile", "CUSTOM"))
                 .apply();
 
         toast("ĐÃ LƯU CẤU HÌNH");
@@ -613,6 +646,8 @@ public class MainActivity extends Activity {
                         prefs.getInt("saved_swipe_speed", 50))
                 .putString("touch_zone",
                         prefs.getString("saved_touch_zone", "full"))
+                .putString("sensi_profile",
+                        prefs.getString("saved_sensi_profile", "CUSTOM"))
                 .apply();
 
         toast("ĐÃ TẢI CẤU HÌNH");
@@ -805,6 +840,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacks(countdownTask);
+        executor.shutdown();
         super.onDestroy();
     }
 }
