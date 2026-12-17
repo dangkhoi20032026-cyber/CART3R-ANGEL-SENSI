@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -42,8 +43,7 @@ public class MainActivity extends Activity {
 
     private SharedPreferences prefs, authPrefs;
     private LinearLayout root, page, navigation;
-    private TextView accountStatus;
-    private TextView shizukuStatusView;
+    private TextView accountStatus, shizukuStatusView;
     private EditText passwordInput;
 
     private final ExecutorService executor =
@@ -60,16 +60,20 @@ public class MainActivity extends Activity {
     private final int WHITE = Color.rgb(245, 245, 248);
     private final int GRAY = Color.rgb(175, 178, 188);
 
+    private final String[] gamePackages = {
+            "com.garena.ffvn",
+            "com.dts.freefireth",
+            "com.dts.freefiremax"
+    };
+
     private final Shizuku.OnRequestPermissionResultListener
             shizukuPermissionListener =
             (requestCode, grantResult) -> {
                 if (requestCode != SHIZUKU_REQUEST_CODE) return;
 
-                if (grantResult == PackageManager.PERMISSION_GRANTED) {
-                    toast("ANGEL ĐÃ ĐƯỢC CẤP QUYỀN SHIZUKU");
-                } else {
-                    toast("ANGEL CHƯA ĐƯỢC CẤP QUYỀN SHIZUKU");
-                }
+                toast(grantResult == PackageManager.PERMISSION_GRANTED
+                        ? "ANGEL ĐÃ ĐƯỢC CẤP QUYỀN SHIZUKU"
+                        : "ANGEL CHƯA ĐƯỢC CẤP QUYỀN SHIZUKU");
 
                 updateShizukuStatus();
             };
@@ -89,8 +93,7 @@ public class MainActivity extends Activity {
 
             if (accountStatus != null) {
                 accountStatus.setText(
-                        "USER ACTIVE  •  CÒN LẠI "
-                                + formatTime(remaining)
+                        "USER ACTIVE • CÒN LẠI " + formatTime(remaining)
                 );
             }
 
@@ -155,9 +158,7 @@ public class MainActivity extends Activity {
         passwordInput.setHintTextColor(GRAY);
         passwordInput.setHint("Nhập CART3R USER KEY");
         passwordInput.setTextSize(20);
-        passwordInput.setPadding(
-                dp(20), dp(12), dp(20), dp(12)
-        );
+        passwordInput.setPadding(dp(20), dp(12), dp(20), dp(12));
         passwordInput.setMinHeight(dp(75));
         passwordInput.setInputType(
                 InputType.TYPE_CLASS_TEXT |
@@ -168,20 +169,15 @@ public class MainActivity extends Activity {
         root.addView(passwordInput, params(-1, dp(82)));
 
         addSpace(root, 14);
-
         addButton(root, "ĐĂNG NHẬP USER", RED, v -> login());
 
         addButton(root, "MỞ KHU VỰC OWNER", PANEL, v ->
-                startActivity(new Intent(this, OwnerActivity.class))
-        );
+                startActivity(new Intent(this, OwnerActivity.class)));
 
         addSpace(root, 20);
-
-        addText(
-                root,
+        addText(root,
                 "USER KEY được xác thực trực tiếp với máy chủ CART3R.",
-                14, GRAY, false
-        );
+                14, GRAY, false);
     }
 
     private void login() {
@@ -207,8 +203,7 @@ public class MainActivity extends Activity {
                         || token.isEmpty()
                         || expiry <= 0) {
                     throw new Exception(
-                            "Phản hồi đăng nhập không hợp lệ"
-                    );
+                            "Phản hồi đăng nhập không hợp lệ");
                 }
 
                 authPrefs.edit()
@@ -274,15 +269,12 @@ public class MainActivity extends Activity {
         addText(root, "KHÔNG THỂ XÁC THỰC", 27, RED, true);
         addSpace(root, 12);
 
-        addText(
-                root,
-                "Kiểm tra kết nối Internet rồi thử lại.\n"
-                        + "Chi tiết: " + message,
-                16, WHITE, false
-        );
+        addText(root,
+                "Kiểm tra kết nối Internet rồi thử lại.\nChi tiết: "
+                        + message,
+                16, WHITE, false);
 
         addSpace(root, 15);
-
         addButton(root, "THỬ LẠI", RED, v -> verifySession());
 
         addButton(root, "ĐĂNG NHẬP BẰNG KEY", PANEL, v -> {
@@ -319,11 +311,8 @@ public class MainActivity extends Activity {
         long minutes = (seconds % 3600) / 60;
         long secs = seconds % 60;
 
-        return String.format(
-                Locale.US,
-                "%02d:%02d:%02d",
-                hours, minutes, secs
-        );
+        return String.format(Locale.US,
+                "%02d:%02d:%02d", hours, minutes, secs);
     }
 
     // ================= MAIN UI =================
@@ -341,10 +330,9 @@ public class MainActivity extends Activity {
 
         addText(header, "C A R T 3 R", 15, RED, true);
         addText(header, "ANGEL SENSI", 32, WHITE, true);
-        addText(header, "CONTROL CENTER  •  V1.0", 13, GRAY, false);
+        addText(header, "CONTROL CENTER • V1.0", 13, GRAY, false);
 
         root.addView(header, params(-1, -2));
-
         addSpace(root, 14);
 
         accountStatus = new TextView(this);
@@ -356,17 +344,11 @@ public class MainActivity extends Activity {
         root.addView(accountStatus, params(-1, -2));
 
         long expiry = authPrefs.getLong(KEY_EXPIRY, 0);
-
-        accountStatus.setText(
-                "USER ACTIVE  •  CÒN LẠI "
-                        + formatTime(Math.max(
-                                0,
-                                expiry - System.currentTimeMillis()
-                        ))
-        );
+        accountStatus.setText("USER ACTIVE • CÒN LẠI "
+                + formatTime(Math.max(0,
+                expiry - System.currentTimeMillis())));
 
         handler.post(countdownTask);
-
         addSpace(root, 15);
 
         page = new LinearLayout(this);
@@ -392,10 +374,7 @@ public class MainActivity extends Activity {
         navigation.removeAllViews();
 
         String[] names = {
-                "TRANG CHỦ",
-                "CẤU HÌNH",
-                "THÔNG TIN",
-                "THÊM"
+                "TRANG CHỦ", "CẤU HÌNH", "THÔNG TIN", "THÊM"
         };
 
         for (int i = 0; i < names.length; i++) {
@@ -410,10 +389,8 @@ public class MainActivity extends Activity {
             item.setTextColor(currentTab == i ? RED : GRAY);
             item.setPadding(dp(3), dp(13), dp(3), dp(13));
 
-            navigation.addView(
-                    item,
-                    new LinearLayout.LayoutParams(0, -2, 1)
-            );
+            navigation.addView(item,
+                    new LinearLayout.LayoutParams(0, -2, 1));
 
             item.setOnClickListener(v -> showTab(index));
         }
@@ -440,7 +417,10 @@ public class MainActivity extends Activity {
 
         addSpace(page, 8);
 
-        addButton(page, "VÀO FREE FIRE", RED,
+        addButton(page, "GAME SPACE", RED,
+                v -> showGameSpace());
+
+        addButton(page, "VÀO FREE FIRE", PANEL,
                 v -> launchFreeFire());
 
         addButton(page, "BẬT BẢNG ANGEL", RED,
@@ -454,23 +434,103 @@ public class MainActivity extends Activity {
 
         addButton(page, "MỞ KHU VỰC OWNER", PANEL,
                 v -> startActivity(
-                        new Intent(this, OwnerActivity.class)
-                ));
+                        new Intent(this, OwnerActivity.class)));
 
-        addText(
-                page,
-                "Bảng ANGEL là lớp phủ hiển thị và cấu hình cục bộ. "
-                        + "Nó không tự thay đổi luồng cảm ứng của Free Fire.",
-                12, GRAY, false
-        );
+        addText(page,
+                "ANGEL cung cấp công cụ hỗ trợ và theo dõi. "
+                        + "Các profile không tự thay đổi luồng cảm ứng "
+                        + "nội bộ của Free Fire.",
+                12, GRAY, false);
     }
+
+    // ================= GAME SPACE =================
+
+    private void showGameSpace() {
+        page.removeAllViews();
+
+        addSection(page, "ANGEL / GAME SPACE");
+        addText(page,
+                "Quản lý và mở Free Fire đã cài trên thiết bị.",
+                13, GRAY, false);
+
+        addSpace(page, 12);
+
+        int found = 0;
+
+        for (String packageName : gamePackages) {
+            try {
+                ApplicationInfo info =
+                        getPackageManager().getApplicationInfo(
+                                packageName, 0);
+
+                String appName = getPackageManager()
+                        .getApplicationLabel(info).toString();
+
+                addInfoCard(page, appName, packageName);
+
+                addButton(page, "MỞ " + appName.toUpperCase(Locale.ROOT),
+                        RED, v -> launchGame(packageName));
+
+                found++;
+
+            } catch (PackageManager.NameNotFoundException ignored) {
+            }
+        }
+
+        if (found == 0) {
+            addInfoCard(page, "CHƯA TÌM THẤY FREE FIRE",
+                    "Cài đặt game rồi nhấn quét lại.");
+        }
+
+        addButton(page, "QUÉT LẠI TRÒ CHƠI", PANEL,
+                v -> showGameSpace());
+
+        addButton(page, "QUAY LẠI TRANG CHỦ", PANEL,
+                v -> showTab(0));
+    }
+
+    private void launchGame(String packageName) {
+        try {
+            Intent launch = getPackageManager()
+                    .getLaunchIntentForPackage(packageName);
+
+            if (launch == null) {
+                toast("Không tìm thấy màn hình khởi chạy game");
+                return;
+            }
+
+            startActivity(launch);
+
+        } catch (Exception e) {
+            toast("Không mở được game: " + e.getMessage());
+        }
+    }
+
+    private void launchFreeFire() {
+        for (String packageName : gamePackages) {
+            try {
+                Intent launch = getPackageManager()
+                        .getLaunchIntentForPackage(packageName);
+
+                if (launch != null) {
+                    startActivity(launch);
+                    return;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        toast("Không tìm thấy Free Fire trên thiết bị");
+    }
+
+    // ================= OVERLAY =================
 
     private void startAngelOverlay() {
         if (!Settings.canDrawOverlays(this)) {
             Intent intent = new Intent(
                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:" + getPackageName())
-            );
+                    Uri.parse("package:" + getPackageName()));
+
             startActivity(intent);
             toast("Hãy cấp quyền hiển thị trên ứng dụng khác");
             return;
@@ -495,31 +555,6 @@ public class MainActivity extends Activity {
     private void stopAngelOverlay() {
         stopService(new Intent(this, TouchZoneService.class));
         toast("ĐÃ GỬI LỆNH TẮT BẢNG ANGEL");
-    }
-
-    // ================= FREE FIRE =================
-
-    private void launchFreeFire() {
-        String[] packages = {
-                "com.garena.ffvn",
-                "com.dts.freefireth",
-                "com.dts.freefiremax"
-        };
-
-        for (String packageName : packages) {
-            try {
-                Intent launch = getPackageManager()
-                        .getLaunchIntentForPackage(packageName);
-
-                if (launch != null) {
-                    startActivity(launch);
-                    return;
-                }
-            } catch (Exception ignored) {
-            }
-        }
-
-        toast("Không tìm thấy Free Fire trên thiết bị");
     }
 
     // ================= CONFIG =================
@@ -564,9 +599,8 @@ public class MainActivity extends Activity {
                 v -> loadConfig());
 
         addText(page,
-                "Lưu ý: profile chỉ lưu giá trị trong ANGEL. "
-                        + "Chúng không tự ép Free Fire vượt giới hạn "
-                        + "độ nhạy hoặc thay đổi luồng cảm ứng của game.",
+                "Profile được lưu cục bộ trong ANGEL, "
+                        + "không tự ép Free Fire vượt giới hạn game.",
                 12, GRAY, false);
     }
 
@@ -576,7 +610,7 @@ public class MainActivity extends Activity {
             int x,
             int y
     ) {
-        addButton(parent, name + "  •  X " + x + " / Y " + y,
+        addButton(parent, name + " • X " + x + " / Y " + y,
                 PANEL, v -> {
                     prefs.edit()
                             .putInt("sensi_x", x)
@@ -625,10 +659,7 @@ public class MainActivity extends Activity {
                 new SeekBar.OnSeekBarChangeListener() {
                     @Override
                     public void onProgressChanged(
-                            SeekBar bar,
-                            int value,
-                            boolean fromUser
-                    ) {
+                            SeekBar bar, int value, boolean fromUser) {
                         label.setText(title + "     " + value);
 
                         if (fromUser) {
@@ -641,8 +672,7 @@ public class MainActivity extends Activity {
 
                     @Override
                     public void onStopTrackingTouch(SeekBar bar) {}
-                }
-        );
+                });
     }
 
     private void addZoneButton(
@@ -651,22 +681,16 @@ public class MainActivity extends Activity {
             String value
     ) {
         boolean selected = prefs.getString(
-                "touch_zone", "full"
-        ).equals(value);
+                "touch_zone", "full").equals(value);
 
-        addButton(
-                parent,
+        addButton(parent,
                 (selected ? "✓  " : "") + label,
                 selected ? RED : PANEL,
                 v -> {
-                    prefs.edit()
-                            .putString("touch_zone", value)
-                            .apply();
-
+                    prefs.edit().putString("touch_zone", value).apply();
                     toast("Đã chọn " + label);
                     showTab(1);
-                }
-        );
+                });
     }
 
     private void saveConfig() {
@@ -688,10 +712,8 @@ public class MainActivity extends Activity {
 
     private void loadConfig() {
         prefs.edit()
-                .putInt("sensi_x",
-                        prefs.getInt("saved_sensi_x", 50))
-                .putInt("sensi_y",
-                        prefs.getInt("saved_sensi_y", 50))
+                .putInt("sensi_x", prefs.getInt("saved_sensi_x", 50))
+                .putInt("sensi_y", prefs.getInt("saved_sensi_y", 50))
                 .putInt("acceleration",
                         prefs.getInt("saved_acceleration", 20))
                 .putInt("swipe_speed",
@@ -711,20 +733,14 @@ public class MainActivity extends Activity {
     private void showInfo() {
         addSection(page, "ABOUT CART3R");
 
-        addInfoCard(page, "APPLICATION",
-                "CART3R ANGEL SENSI");
-
-        addInfoCard(page, "PACKAGE",
-                "com.cart3r.angel");
-
-        addInfoCard(page, "VERSION",
-                "1.0");
-
+        addInfoCard(page, "APPLICATION", "CART3R ANGEL SENSI");
+        addInfoCard(page, "PACKAGE", "com.cart3r.angel");
+        addInfoCard(page, "VERSION", "1.0");
         addInfoCard(page, "CONFIGURATION",
-                "Các giá trị X/Y và chuyển động được lưu cục bộ.");
+                "Các giá trị cấu hình được lưu cục bộ.");
     }
 
-    // ================= MORE =================
+    // ================= MORE / SHIZUKU =================
 
     private void showMore() {
         addSection(page, "SHIZUKU CONNECTION");
@@ -733,8 +749,7 @@ public class MainActivity extends Activity {
         shizukuStatusView.setTextColor(WHITE);
         shizukuStatusView.setTextSize(14);
         shizukuStatusView.setPadding(
-                dp(16), dp(14), dp(16), dp(14)
-        );
+                dp(16), dp(14), dp(16), dp(14));
         shizukuStatusView.setBackground(shape(PANEL, 13));
 
         page.addView(shizukuStatusView, params(-1, -2));
@@ -749,15 +764,13 @@ public class MainActivity extends Activity {
         addButton(page, "MỞ ỨNG DỤNG SHIZUKU", PANEL,
                 v -> openShizukuApp());
 
-        addButton(page, "MỞ CÀI ĐẶT TRỢ NĂNG", PANEL, v ->
-                startActivity(
-                        new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                ));
+        addButton(page, "MỞ CÀI ĐẶT TRỢ NĂNG", PANEL,
+                v -> startActivity(new Intent(
+                        Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
-        addButton(page, "MỞ KHU VỰC OWNER", PANEL, v ->
-                startActivity(
-                        new Intent(this, OwnerActivity.class)
-                ));
+        addButton(page, "MỞ KHU VỰC OWNER", PANEL,
+                v -> startActivity(
+                        new Intent(this, OwnerActivity.class)));
 
         addSection(page, "ACCOUNT");
 
@@ -767,8 +780,6 @@ public class MainActivity extends Activity {
         addButton(page, "ĐĂNG XUẤT", PANEL,
                 v -> logout());
     }
-
-    // ================= SHIZUKU =================
 
     private String getShizukuStatus() {
         try {
@@ -823,7 +834,7 @@ public class MainActivity extends Activity {
             Shizuku.requestPermission(SHIZUKU_REQUEST_CODE);
 
         } catch (Exception e) {
-            toast("Không thể yêu cầu quyền Shizuku: " + e.getMessage());
+            toast("Lỗi Shizuku: " + e.getMessage());
         }
     }
 
@@ -831,16 +842,14 @@ public class MainActivity extends Activity {
         try {
             Intent launch = getPackageManager()
                     .getLaunchIntentForPackage(
-                            "moe.shizuku.privileged.api"
-                    );
+                            "moe.shizuku.privileged.api");
 
             if (launch != null) {
                 startActivity(launch);
             } else {
                 startActivity(new Intent(
                         Intent.ACTION_VIEW,
-                        Uri.parse("https://shizuku.rikka.app/download/")
-                ));
+                        Uri.parse("https://shizuku.rikka.app/download/")));
             }
 
         } catch (Exception e) {
@@ -938,25 +947,18 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout.LayoutParams params(
-            int width,
-            int height
+            int width, int height
     ) {
         return new LinearLayout.LayoutParams(width, height);
     }
 
     private int dp(int value) {
-        return (int) (
-                value * getResources()
-                        .getDisplayMetrics().density
-        );
+        return (int) (value * getResources()
+                .getDisplayMetrics().density);
     }
 
     private void toast(String message) {
-        Toast.makeText(
-                this,
-                message,
-                Toast.LENGTH_SHORT
-        ).show();
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -974,8 +976,7 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(countdownTask);
 
         Shizuku.removeRequestPermissionResultListener(
-                shizukuPermissionListener
-        );
+                shizukuPermissionListener);
 
         executor.shutdown();
         super.onDestroy();
