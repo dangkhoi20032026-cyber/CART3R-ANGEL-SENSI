@@ -420,6 +420,11 @@ public class MainActivity extends Activity {
         addButton(page, "GAME SPACE", RED,
                 v -> showGameSpace());
 
+        // SPEED X GAME TURBO
+        addButton(page, "SPEED X GAME TURBO", RED,
+                v -> startActivity(
+                        new Intent(this, SpeedXActivity.class)));
+
         addButton(page, "VÀO FREE FIRE", PANEL,
                 v -> launchFreeFire());
 
